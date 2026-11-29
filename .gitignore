@@ -2,3 +2,5 @@ karabiner/automatic_backups/
 karabiner/assets/
 .ruff_cache
 .secure
+obs/scenes/*
+!obs/scenes/main.json

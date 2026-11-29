@@ -490,6 +490,105 @@ _configure_vlc() {
   echo "VLC configured"
 }
 
+# Hardcoded release from github.com/exeldro/obs-shaderfilter/releases. The
+# .pkg holds just the plugin bundle and targets the system-wide plugin dir,
+# so the bundle is unpacked into the per-user one instead: no sudo needed.
+_install_obs_shaderfilter() {
+  plugins="$HOME/Library/Application Support/obs-studio/plugins"
+  if [ -e "$plugins/obs-shaderfilter.plugin" ]; then
+    echo "obs-shaderfilter already installed"
+    return 0
+  fi
+  ver="2.6.1"
+  pkg="obs-shaderfilter-$ver-macos-universal.pkg"
+  url="https://github.com/exeldro/obs-shaderfilter/releases/download"
+  url="$url/$ver/$pkg"
+  echo "Downloading obs-shaderfilter $ver..."
+  if ! curl -fLSs -o "./$pkg" "$url"; then
+    echo "❌ Failed to download '$url', aborting" >&2
+    exit 1
+  fi
+  # "--expand-full" wants a directory that does not exist yet
+  tmp=$(mktemp -d)
+  pkgutil --expand-full "./$pkg" "$tmp/pkg"
+  rm "./$pkg"
+  bundle="$tmp/pkg/obs-shaderfilter.pkg/Payload/Library/Application Support"
+  bundle="$bundle/obs-studio/plugins/obs-shaderfilter.plugin"
+  mkdir -p "$plugins"
+  cp -R "$bundle" "$plugins/"
+  ret=$?
+  rm -rf "$tmp"
+  if [ $ret -ne 0 ]; then
+    echo "❌ Failed to unpack obs-shaderfilter.plugin, aborting" >&2
+    exit 1
+  fi
+}
+
+_obs_quit() {
+  if ! pgrep -x OBS >/dev/null; then
+    return 0
+  fi
+  osascript \
+    -e 'ignoring application responses' \
+    -e 'tell application "OBS" to quit' \
+    -e 'end ignoring'
+  i=0
+  while pgrep -x OBS >/dev/null; do
+    if [ $i -ge 100 ]; then
+      echo "❌ OBS did not quit, aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+}
+
+# Sets a key inside an ini section, adding the section if it is missing
+_obs_ini_set() {
+  ini="$HOME/Library/Application Support/obs-studio/user.ini"
+  touch "$ini"
+  # Blank lines are held back so a new key lands before the section gap
+  awk -v sec="[$1]" -v key="$2" -v value="$3" '
+    /^$/ { blanks++; next }
+    /^\[/ {
+      if (insec && !done) { print key "=" value; done = 1 }
+      insec = ($0 == sec)
+    }
+    { for (; blanks > 0; blanks--) print "" }
+    insec && index($0, key "=") == 1 { print key "=" value; done = 1; next }
+    { print }
+    END {
+      if (!done) {
+        if (!insec) print sec
+        print key "=" value
+      }
+      for (; blanks > 0; blanks--) print ""
+    }
+  ' "$ini" > "$ini.new" && mv "$ini.new" "$ini"
+}
+
+# OBS saves a collection as "<name>.json.tmp" renamed over "<name>.json", which
+# would replace a symlinked file: the whole dir is symlinked instead, and git
+# tracks only "main.json". The collection refers to this repo, the Lua script
+# and the glitch shader, by absolute paths.
+_configure_obs() {
+  # A running OBS writes its collection and settings back on exit
+  _obs_quit
+  dir="$HOME/Library/Application Support/obs-studio/basic"
+  mkdir -p "$dir"
+  if [ -d "$dir/scenes" ] && ! [ -L "$dir/scenes" ]; then
+    # Keep other local collections; the repo "main.json" wins
+    cp -R -n "$dir/scenes/." ~/dotfiles/obs/scenes/
+    rm -rf "$dir/scenes"
+  fi
+  # 'ln -fs' over a symlink to a dir would create the link inside that dir.
+  rm -f "$dir/scenes"
+  ln -s ~/dotfiles/obs/scenes "$dir/scenes"
+  _obs_ini_set Basic SceneCollection main
+  _obs_ini_set Basic SceneCollectionFile main
+  echo "OBS configured"
+}
+
 _telemost_quit() {
   if ! pgrep -x Yandex.Telemost >/dev/null; then
     return 0
@@ -978,6 +1077,33 @@ _disable_spotlight() {
   echo "Spotlight indexing disabled"
 }
 
+# "sudo_local" survives system updates, unlike "sudo" that includes it. An
+# existing file is edited in place to keep any other modules added there.
+_enable_sudo_touch_id() {
+  pam="/etc/pam.d/sudo_local"
+  if grep -q '^auth.*pam_tid\.so' "$pam" 2>/dev/null; then
+    echo "Touch ID for sudo already enabled"
+    return 0
+  fi
+  src="$pam"
+  if ! [ -e "$src" ]; then
+    src="$pam.template"
+  fi
+  tmp=$(mktemp)
+  sed 's/^#\(auth.*pam_tid\.so\)/\1/' "$src" > "$tmp"
+  if ! grep -q '^auth.*pam_tid\.so' "$tmp"; then
+    echo "auth       sufficient     pam_tid.so" >> "$tmp"
+  fi
+  sudo install -m 644 -o root -g wheel "$tmp" "$pam"
+  ret=$?
+  rm "$tmp"
+  if [ $ret -ne 0 ]; then
+    echo "❌ Failed to write $pam, aborting" >&2
+    exit 1
+  fi
+  echo "Touch ID for sudo enabled"
+}
+
 # Time zone from "sudo systemsetup -listtimezones"
 _set_timezone() {
   tz="Europe/Amsterdam"
@@ -1146,6 +1272,8 @@ test() {
 }
 
 configure() {
+  # Goes first so every later sudo takes a fingerprint
+  _enable_sudo_touch_id
   _request_automation_access
   if ! [ -e ~/.ssh/id_rsa.pub ]; then
     ssh-keygen -t rsa -f "$HOME/.ssh/id_rsa" -N ""
@@ -1441,6 +1569,8 @@ configure() {
 
   _configure_telemost
   _configure_vlc
+  _install_obs_shaderfilter
+  _configure_obs
 
   # Close any preferences so settings are not overwritten.
   osascript -e 'tell application "System Preferences" to quit'

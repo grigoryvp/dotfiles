@@ -1,6 +1,7 @@
 {
+    "name": "main",
     "AuxAudioDevice1": {
-        "prev_ver": 520093697,
+        "prev_ver": 553648131,
         "name": "Mic/Aux",
         "uuid": "b87b09f0-b215-424b-a460-b50450982c25",
         "id": "coreaudio_input_capture",
@@ -22,16 +23,19 @@
         "hotkeys": {
             "libobs.mute": [],
             "libobs.unmute": [],
+            "libobs.monitor-on": [],
+            "libobs.monitor-off": [],
             "libobs.push-to-mute": [],
             "libobs.push-to-talk": []
         },
         "deinterlace_mode": 0,
         "deinterlace_field_order": 0,
         "monitoring_type": 0,
+        "monitoring_enabled": false,
         "private_settings": {},
         "filters": [
             {
-                "prev_ver": 520093697,
+                "prev_ver": 553648131,
                 "name": "Gain",
                 "uuid": "793f0055-cf24-4dfa-b7af-3e0d6dc9c56e",
                 "id": "gain_filter",
@@ -54,10 +58,11 @@
                 "deinterlace_mode": 0,
                 "deinterlace_field_order": 0,
                 "monitoring_type": 0,
+                "monitoring_enabled": false,
                 "private_settings": {}
             },
             {
-                "prev_ver": 520093697,
+                "prev_ver": 553648131,
                 "name": "Noise Suppression",
                 "uuid": "ba9154f6-46da-437a-a02d-723763380be1",
                 "id": "noise_suppress_filter",
@@ -78,54 +83,14 @@
                 "deinterlace_mode": 0,
                 "deinterlace_field_order": 0,
                 "monitoring_type": 0,
+                "monitoring_enabled": false,
                 "private_settings": {}
             }
         ]
     },
-    "current_scene": "Front",
-    "current_program_scene": "Front",
-    "scene_order": [
-        {
-            "name": "None"
-        },
-        {
-            "name": "Front"
-        },
-        {
-            "name": "Text 1"
-        },
-        {
-            "name": "Text 2"
-        },
-        {
-            "name": "Text 3"
-        },
-        {
-            "name": "Side"
-        },
-        {
-            "name": "Front (right)"
-        },
-        {
-            "name": "Front (left)"
-        },
-        {
-            "name": "Blank"
-        },
-        {
-            "name": "Waiting"
-        },
-        {
-            "name": "Front Raw"
-        },
-        {
-            "name": "Side Raw"
-        }
-    ],
-    "name": "main",
     "sources": [
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Background",
             "uuid": "338b5275-3ca4-45ca-8565-77d47ee9e0ae",
             "id": "color_source",
@@ -148,10 +113,11 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Background (black)",
             "uuid": "4b6e0dee-9952-4c46-9923-628bff6b708b",
             "id": "color_source",
@@ -174,10 +140,11 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Background (magenta)",
             "uuid": "e6129c5e-8368-4fd6-bdd4-3ca6e2638587",
             "id": "color_source",
@@ -200,10 +167,843 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
+            "name": "Image",
+            "uuid": "8186d6fb-2bda-4a22-a28b-531bd75c1714",
+            "id": "image_source",
+            "versioned_id": "image_source",
+            "settings": {
+                "file": "/Users/user/Pictures/talks/dark_background.jpg"
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Side chromakey",
+            "uuid": "0b595ec1-56e1-4004-8f84-30aae59169b2",
+            "id": "av_capture_input",
+            "versioned_id": "av_capture_input_v2",
+            "settings": {
+                "device": "0x210000046d0893",
+                "device_name": "Logitech StreamCam"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {},
+            "filters": [
+                {
+                    "prev_ver": 553648131,
+                    "name": "Chroma Key",
+                    "uuid": "4b27495f-c126-4299-9c06-958dc278b89c",
+                    "id": "chroma_key_filter",
+                    "versioned_id": "chroma_key_filter_v2",
+                    "settings": {
+                        "similarity": 440,
+                        "smoothness": 10
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Matrix",
+                    "uuid": "f599e1bf-4d2a-4fb8-9312-b3190317ec8a",
+                    "id": "shader_filter",
+                    "versioned_id": "shader_filter",
+                    "settings": {
+                        "from_file": true,
+                        "glyph_atlas": "/Users/user/dotfiles/obs/matrix-glyphs.png",
+                        "shader_file_name": "/Users/user/dotfiles/obs/matrix-orbit.shader"
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": false,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Glitch",
+                    "uuid": "8befb6a0-2264-404c-9e57-9d4d5e2fcc1f",
+                    "id": "shader_filter",
+                    "versioned_id": "shader_filter",
+                    "settings": {
+                        "from_file": true,
+                        "shader_file_name": "/Users/user/dotfiles/obs/glitch.shader",
+                        "burst_chance": 1.0
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": false,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                }
+            ]
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Text",
+            "uuid": "c3070eb4-8259-45a6-8933-8c241641363f",
+            "id": "text_ft2_source",
+            "versioned_id": "text_ft2_source_v2",
+            "settings": {
+                "text": "Waiting",
+                "font": {
+                    "face": "Arial",
+                    "flags": 0,
+                    "size": 256,
+                    "style": "Regular"
+                },
+                "color1": 4285313520,
+                "color2": 4285313520
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Text (FreeType 2)",
+            "uuid": "a15d728a-e52f-421e-93f2-e23fe3db4965",
+            "id": "text_ft2_source",
+            "versioned_id": "text_ft2_source_v2",
+            "settings": {
+                "text": "Я тут, все слышу",
+                "font": {
+                    "face": "Arial",
+                    "flags": 0,
+                    "size": 100,
+                    "style": "Regular"
+                },
+                "drop_shadow": false,
+                "color1": 4285313520,
+                "color2": 4285313520
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Top Screen NE",
+            "uuid": "b67ffbfb-91ff-47d3-a8c4-0a9d9c3f85ba",
+            "id": "screen_capture",
+            "versioned_id": "screen_capture",
+            "settings": {
+                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Top Screen NE Browser",
+            "uuid": "fe54bed7-ec0a-460e-9a00-1151f2050bde",
+            "id": "screen_capture",
+            "versioned_id": "screen_capture",
+            "settings": {
+                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": true,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Top Screen NE Browser 16:9",
+            "uuid": "c44aa4a4-f5fd-483a-8ac5-5c95036e7a01",
+            "id": "screen_capture",
+            "versioned_id": "screen_capture",
+            "settings": {
+                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": true,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Video Capture Front Raw",
+            "uuid": "a3a445f9-7b74-4ba3-b8c0-271ed94aaf8a",
+            "id": "av_capture_input",
+            "versioned_id": "av_capture_input_v2",
+            "settings": {
+                "device_name": "Logitech StreamCam",
+                "device": "0x2220000046d0893"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Video Capture Side Raw",
+            "uuid": "dad5c747-3301-41ff-9066-cd3f1cf4085e",
+            "id": "av_capture_input",
+            "versioned_id": "av_capture_input_v2",
+            "settings": {
+                "device": "0x210000046d0893",
+                "device_name": "Logitech StreamCam"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Text 1 label",
+            "uuid": "490812f6-18e8-417c-bf3d-602b37a37f7e",
+            "id": "text_ft2_source",
+            "versioned_id": "text_ft2_source_v2",
+            "settings": {
+                "text": "Как нейросети отвечают на вопросы?",
+                "font": {
+                    "face": "Arial",
+                    "style": "Regular",
+                    "size": 90,
+                    "flags": 0
+                },
+                "color1": 4285313520,
+                "color2": 4285313520
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Text 2 label",
+            "uuid": "3116d6bf-8a3a-4c41-be89-f4a9d1b90a2d",
+            "id": "text_ft2_source",
+            "versioned_id": "text_ft2_source_v2",
+            "settings": {
+                "text": "Как работает векторный поиск?",
+                "font": {
+                    "face": "Arial",
+                    "style": "Regular",
+                    "size": 90,
+                    "flags": 0
+                },
+                "color1": 4285313520,
+                "color2": 4285313520
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Text 3 label",
+            "uuid": "e418c499-b24f-470d-a7d9-282c92e5a538",
+            "id": "text_ft2_source",
+            "versioned_id": "text_ft2_source_v2",
+            "settings": {
+                "text": "Как нейросети используют векторный поиск?",
+                "font": {
+                    "face": "Arial",
+                    "style": "Regular",
+                    "size": 90,
+                    "flags": 0
+                },
+                "color1": 4285313520,
+                "color2": 4285313520
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Custom background",
+            "uuid": "ff64bde2-b59a-4498-993f-bda27cf35db9",
+            "id": "image_source",
+            "versioned_id": "image_source",
+            "settings": {
+                "file": "/Users/user/Pictures/wallet_packground_16_9.png"
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Front chromakey mirror",
+            "uuid": "02a33640-a0cc-4083-a031-ff7d326cdc59",
+            "id": "av_capture_input",
+            "versioned_id": "av_capture_input_v2",
+            "settings": {
+                "device": "0x2120000046d0893",
+                "device_name": "Logitech StreamCam",
+                "preset": "AVCaptureSessionPreset1920x1080"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {},
+            "filters": [
+                {
+                    "prev_ver": 553648131,
+                    "name": "Chroma Key",
+                    "uuid": "be61e2ae-a721-47db-a8a5-c0f46a6ea6bb",
+                    "id": "chroma_key_filter",
+                    "versioned_id": "chroma_key_filter_v2",
+                    "settings": {
+                        "similarity": 440,
+                        "smoothness": 10
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Matrix",
+                    "uuid": "3d116cd9-d3b9-4169-8846-525cd28c8144",
+                    "id": "shader_filter",
+                    "versioned_id": "shader_filter",
+                    "settings": {
+                        "from_file": true,
+                        "glyph_atlas": "/Users/user/dotfiles/obs/matrix-glyphs.png",
+                        "shader_file_name": "/Users/user/dotfiles/obs/matrix-orbit.shader"
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": false,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Glitch",
+                    "uuid": "8e74e721-9af3-446e-a9c4-1f1475a6cd3d",
+                    "id": "shader_filter",
+                    "versioned_id": "shader_filter",
+                    "settings": {
+                        "from_file": true,
+                        "shader_file_name": "/Users/user/dotfiles/obs/glitch.shader",
+                        "burst_chance": 1.0
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": false,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                }
+            ]
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Front chromakey",
+            "uuid": "48209acd-f7aa-4cf1-a1aa-cf078d1bfc2f",
+            "id": "macos-avcapture",
+            "versioned_id": "macos-avcapture",
+            "settings": {
+                "device_name": "Logitech StreamCam",
+                "device": "0x2220000046d0893",
+                "preset": "AVCaptureSessionPreset1920x1080"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {},
+            "filters": [
+                {
+                    "prev_ver": 553648131,
+                    "name": "Chroma Key",
+                    "uuid": "ce25d30a-26cd-4b75-8b2e-1a45c9826940",
+                    "id": "chroma_key_filter",
+                    "versioned_id": "chroma_key_filter_v2",
+                    "settings": {
+                        "similarity": 440,
+                        "smoothness": 10
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Matrix",
+                    "uuid": "45e0a313-115f-4266-a927-1e12c6be18b0",
+                    "id": "shader_filter",
+                    "versioned_id": "shader_filter",
+                    "settings": {
+                        "from_file": true,
+                        "glyph_atlas": "/Users/user/dotfiles/obs/matrix-glyphs.png",
+                        "shader_file_name": "/Users/user/dotfiles/obs/matrix-orbit.shader"
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": false,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Glitch",
+                    "uuid": "e31cf95e-57d5-4305-b3f5-35a79888b81c",
+                    "id": "shader_filter",
+                    "versioned_id": "shader_filter",
+                    "settings": {
+                        "from_file": true,
+                        "shader_file_name": "/Users/user/dotfiles/obs/glitch.shader",
+                        "burst_chance": 1.0
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": false,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                }
+            ]
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Custom background v2",
+            "uuid": "945afb26-c2f2-4588-8177-331e36bf4fa0",
+            "id": "image_source",
+            "versioned_id": "image_source",
+            "settings": {
+                "file": "/Users/user/Pictures/wallet_background_bd.png"
+            },
+            "mixers": 0,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "macOS Audio Capture",
+            "uuid": "814dd7a9-3b17-4a32-8d6b-307b72cbe91d",
+            "id": "sck_audio_capture",
+            "versioned_id": "sck_audio_capture",
+            "settings": {},
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": true,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
             "name": "Blank",
             "uuid": "6deb7de6-fee0-499d-b2ae-0bae0cd67621",
             "id": "scene",
@@ -288,10 +1088,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Front",
             "uuid": "339488d0-723a-4411-8a32-c2091eac6837",
             "id": "scene",
@@ -601,7 +1403,7 @@
                         },
                         "pos_rel": {
                             "x": -1.7222222089767456,
-                            "y": -0.94444441795349121
+                            "y": -0.9444444179534912
                         },
                         "scale": {
                             "x": 1.0,
@@ -775,10 +1577,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Front (left)",
             "uuid": "89907e6b-e1e7-47c5-b056-50c5210772c7",
             "id": "scene",
@@ -868,7 +1672,7 @@
                         },
                         "pos_rel": {
                             "x": -0.01666666753590107,
-                            "y": -0.94444441795349121
+                            "y": -0.9444444179534912
                         },
                         "scale": {
                             "x": 1.0,
@@ -922,7 +1726,7 @@
                             "y": 0.0
                         },
                         "pos_rel": {
-                            "x": 0.93888890743255615,
+                            "x": 0.9388889074325562,
                             "y": -1.0
                         },
                         "scale": {
@@ -977,10 +1781,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Front (right)",
             "uuid": "b8ff6307-413c-4884-99ce-adbdfc950e1b",
             "id": "scene",
@@ -1073,11 +1879,11 @@
                             "y": -1.0111111402511597
                         },
                         "scale": {
-                            "x": 0.47814330458641052,
+                            "x": 0.4781433045864105,
                             "y": 0.47805267572402954
                         },
                         "scale_rel": {
-                            "x": 0.47814330458641052,
+                            "x": 0.4781433045864105,
                             "y": 0.47805267572402954
                         },
                         "bounds": {
@@ -1128,12 +1934,12 @@
                             "y": -1.0
                         },
                         "scale": {
-                            "x": 0.49413144588470459,
-                            "y": 0.49393695592880249
+                            "x": 0.4941314458847046,
+                            "y": 0.4939369559288025
                         },
                         "scale_rel": {
-                            "x": 0.49413144588470459,
-                            "y": 0.49393695592880249
+                            "x": 0.4941314458847046,
+                            "y": 0.4939369559288025
                         },
                         "bounds": {
                             "x": 0.0,
@@ -1179,7 +1985,7 @@
                             "y": 0.0
                         },
                         "pos_rel": {
-                            "x": -1.7703703641891479,
+                            "x": -1.770370364189148,
                             "y": -1.0
                         },
                         "scale": {
@@ -1238,12 +2044,12 @@
                             "y": -1.0
                         },
                         "scale": {
-                            "x": 0.81328123807907104,
-                            "y": 0.81359905004501343
+                            "x": 0.813281238079071,
+                            "y": 0.8135990500450134
                         },
                         "scale_rel": {
-                            "x": 0.81328123807907104,
-                            "y": 0.81359905004501343
+                            "x": 0.813281238079071,
+                            "y": 0.8135990500450134
                         },
                         "bounds": {
                             "x": 0.0,
@@ -1290,7 +2096,7 @@
                         },
                         "pos_rel": {
                             "x": -1.7222222089767456,
-                            "y": -0.94444441795349121
+                            "y": -0.9444444179534912
                         },
                         "scale": {
                             "x": 1.0,
@@ -1407,10 +2213,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Front Raw",
             "uuid": "2818444b-dc47-4f7d-ac33-8dd4efc0c591",
             "id": "scene",
@@ -1495,36 +2303,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
-            "name": "Image",
-            "uuid": "8186d6fb-2bda-4a22-a28b-531bd75c1714",
-            "id": "image_source",
-            "versioned_id": "image_source",
-            "settings": {
-                "file": "/Users/user/Pictures/talks/dark_background.jpg"
-            },
-            "mixers": 0,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {},
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Side",
             "uuid": "d19e4188-907b-4046-813c-fd61a7c1676e",
             "id": "scene",
@@ -1614,7 +2398,7 @@
                         },
                         "pos_rel": {
                             "x": -1.7222222089767456,
-                            "y": -0.94444441795349121
+                            "y": -0.9444444179534912
                         },
                         "scale": {
                             "x": 1.0,
@@ -1723,292 +2507,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
-            "name": "Side chromakey",
-            "uuid": "0b595ec1-56e1-4004-8f84-30aae59169b2",
-            "id": "av_capture_input",
-            "versioned_id": "av_capture_input_v2",
-            "settings": {
-                "device": "0x210000046d0893",
-                "device_name": "Logitech StreamCam"
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {},
-            "filters": [
-                {
-                    "prev_ver": 520093697,
-                    "name": "Chroma Key",
-                    "uuid": "4b27495f-c126-4299-9c06-958dc278b89c",
-                    "id": "chroma_key_filter",
-                    "versioned_id": "chroma_key_filter_v2",
-                    "settings": {
-                        "similarity": 440,
-                        "smoothness": 10
-                    },
-                    "mixers": 0,
-                    "sync": 0,
-                    "flags": 0,
-                    "volume": 1.0,
-                    "balance": 0.5,
-                    "enabled": true,
-                    "muted": false,
-                    "push-to-mute": false,
-                    "push-to-mute-delay": 0,
-                    "push-to-talk": false,
-                    "push-to-talk-delay": 0,
-                    "hotkeys": {},
-                    "deinterlace_mode": 0,
-                    "deinterlace_field_order": 0,
-                    "monitoring_type": 0,
-                    "private_settings": {}
-                },
-                {
-                    "prev_ver": 520093697,
-                    "name": "Glitch",
-                    "uuid": "8befb6a0-2264-404c-9e57-9d4d5e2fcc1f",
-                    "id": "shader_filter",
-                    "versioned_id": "shader_filter",
-                    "settings": {
-                        "from_file": true,
-                        "shader_file_name": "/Users/user/dotfiles/obs/glitch.shader"
-                    },
-                    "mixers": 0,
-                    "sync": 0,
-                    "flags": 0,
-                    "volume": 1.0,
-                    "balance": 0.5,
-                    "enabled": true,
-                    "muted": false,
-                    "push-to-mute": false,
-                    "push-to-mute-delay": 0,
-                    "push-to-talk": false,
-                    "push-to-talk-delay": 0,
-                    "hotkeys": {},
-                    "deinterlace_mode": 0,
-                    "deinterlace_field_order": 0,
-                    "monitoring_type": 0,
-                    "private_settings": {}
-                }
-            ]
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Text",
-            "uuid": "c3070eb4-8259-45a6-8933-8c241641363f",
-            "id": "text_ft2_source",
-            "versioned_id": "text_ft2_source_v2",
-            "settings": {
-                "text": "Waiting",
-                "font": {
-                    "face": "Arial",
-                    "flags": 0,
-                    "size": 256,
-                    "style": "Regular"
-                },
-                "color1": 4285313520,
-                "color2": 4285313520
-            },
-            "mixers": 0,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {},
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Text (FreeType 2)",
-            "uuid": "a15d728a-e52f-421e-93f2-e23fe3db4965",
-            "id": "text_ft2_source",
-            "versioned_id": "text_ft2_source_v2",
-            "settings": {
-                "text": "Я тут, все слышу",
-                "font": {
-                    "face": "Arial",
-                    "flags": 0,
-                    "size": 100,
-                    "style": "Regular"
-                },
-                "drop_shadow": false,
-                "color1": 4285313520,
-                "color2": 4285313520
-            },
-            "mixers": 0,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {},
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Top Screen NE",
-            "uuid": "b67ffbfb-91ff-47d3-a8c4-0a9d9c3f85ba",
-            "id": "screen_capture",
-            "versioned_id": "screen_capture",
-            "settings": {
-                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Top Screen NE Browser",
-            "uuid": "fe54bed7-ec0a-460e-9a00-1151f2050bde",
-            "id": "screen_capture",
-            "versioned_id": "screen_capture",
-            "settings": {
-                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": true,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Top Screen NE Browser 16:9",
-            "uuid": "c44aa4a4-f5fd-483a-8ac5-5c95036e7a01",
-            "id": "screen_capture",
-            "versioned_id": "screen_capture",
-            "settings": {
-                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": true,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Video Capture Front Raw",
-            "uuid": "a3a445f9-7b74-4ba3-b8c0-271ed94aaf8a",
-            "id": "av_capture_input",
-            "versioned_id": "av_capture_input_v2",
-            "settings": {
-                "device_name": "Logitech StreamCam",
-                "device": "0x2220000046d0893"
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Waiting",
             "uuid": "f87e189a-d831-4b26-ae2c-6149089d1c31",
             "id": "scene",
@@ -2150,42 +2654,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
-            "name": "Video Capture Side Raw",
-            "uuid": "dad5c747-3301-41ff-9066-cd3f1cf4085e",
-            "id": "av_capture_input",
-            "versioned_id": "av_capture_input_v2",
-            "settings": {
-                "device": "0x210000046d0893",
-                "device_name": "Logitech StreamCam"
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Side Raw",
             "uuid": "a6572f99-f729-4ffa-9b9c-ef2576ea1bab",
             "id": "scene",
@@ -2270,10 +2744,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Text 1",
             "uuid": "8934e50c-0f40-48d4-9d99-beea277b583e",
             "id": "scene",
@@ -2415,44 +2891,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
-            "name": "Text 1 label",
-            "uuid": "490812f6-18e8-417c-bf3d-602b37a37f7e",
-            "id": "text_ft2_source",
-            "versioned_id": "text_ft2_source_v2",
-            "settings": {
-                "text": "Как нейросети отвечают на вопросы?",
-                "font": {
-                    "face": "Arial",
-                    "style": "Regular",
-                    "size": 90,
-                    "flags": 0
-                },
-                "color1": 4285313520,
-                "color2": 4285313520
-            },
-            "mixers": 0,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {},
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Text 2",
             "uuid": "ab0aca1f-a657-4724-9f26-d43c4f119a80",
             "id": "scene",
@@ -2594,44 +3038,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
-            "name": "Text 2 label",
-            "uuid": "3116d6bf-8a3a-4c41-be89-f4a9d1b90a2d",
-            "id": "text_ft2_source",
-            "versioned_id": "text_ft2_source_v2",
-            "settings": {
-                "text": "Как работает векторный поиск?",
-                "font": {
-                    "face": "Arial",
-                    "style": "Regular",
-                    "size": 90,
-                    "flags": 0
-                },
-                "color1": 4285313520,
-                "color2": 4285313520
-            },
-            "mixers": 0,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {},
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "Text 3",
             "uuid": "94102cc1-2dc1-41ab-a229-06b4de460e7d",
             "id": "scene",
@@ -2773,303 +3185,12 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         },
         {
-            "prev_ver": 520093697,
-            "name": "Text 3 label",
-            "uuid": "e418c499-b24f-470d-a7d9-282c92e5a538",
-            "id": "text_ft2_source",
-            "versioned_id": "text_ft2_source_v2",
-            "settings": {
-                "text": "Как нейросети используют векторный поиск?",
-                "font": {
-                    "face": "Arial",
-                    "style": "Regular",
-                    "size": 90,
-                    "flags": 0
-                },
-                "color1": 4285313520,
-                "color2": 4285313520
-            },
-            "mixers": 0,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {},
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Custom background",
-            "uuid": "ff64bde2-b59a-4498-993f-bda27cf35db9",
-            "id": "image_source",
-            "versioned_id": "image_source",
-            "settings": {
-                "file": "/Users/user/Pictures/wallet_packground_16_9.png"
-            },
-            "mixers": 0,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {},
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Front chromakey mirror",
-            "uuid": "02a33640-a0cc-4083-a031-ff7d326cdc59",
-            "id": "av_capture_input",
-            "versioned_id": "av_capture_input_v2",
-            "settings": {
-                "device": "0x2120000046d0893",
-                "device_name": "Logitech StreamCam",
-                "preset": "AVCaptureSessionPreset1920x1080"
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {},
-            "filters": [
-                {
-                    "prev_ver": 520093697,
-                    "name": "Chroma Key",
-                    "uuid": "be61e2ae-a721-47db-a8a5-c0f46a6ea6bb",
-                    "id": "chroma_key_filter",
-                    "versioned_id": "chroma_key_filter_v2",
-                    "settings": {
-                        "similarity": 440,
-                        "smoothness": 10
-                    },
-                    "mixers": 0,
-                    "sync": 0,
-                    "flags": 0,
-                    "volume": 1.0,
-                    "balance": 0.5,
-                    "enabled": true,
-                    "muted": false,
-                    "push-to-mute": false,
-                    "push-to-mute-delay": 0,
-                    "push-to-talk": false,
-                    "push-to-talk-delay": 0,
-                    "hotkeys": {},
-                    "deinterlace_mode": 0,
-                    "deinterlace_field_order": 0,
-                    "monitoring_type": 0,
-                    "private_settings": {}
-                },
-                {
-                    "prev_ver": 520093697,
-                    "name": "Glitch",
-                    "uuid": "8e74e721-9af3-446e-a9c4-1f1475a6cd3d",
-                    "id": "shader_filter",
-                    "versioned_id": "shader_filter",
-                    "settings": {
-                        "from_file": true,
-                        "shader_file_name": "/Users/user/dotfiles/obs/glitch.shader"
-                    },
-                    "mixers": 0,
-                    "sync": 0,
-                    "flags": 0,
-                    "volume": 1.0,
-                    "balance": 0.5,
-                    "enabled": true,
-                    "muted": false,
-                    "push-to-mute": false,
-                    "push-to-mute-delay": 0,
-                    "push-to-talk": false,
-                    "push-to-talk-delay": 0,
-                    "hotkeys": {},
-                    "deinterlace_mode": 0,
-                    "deinterlace_field_order": 0,
-                    "monitoring_type": 0,
-                    "private_settings": {}
-                }
-            ]
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Front chromakey",
-            "uuid": "48209acd-f7aa-4cf1-a1aa-cf078d1bfc2f",
-            "id": "macos-avcapture",
-            "versioned_id": "macos-avcapture",
-            "settings": {
-                "device_name": "Logitech StreamCam",
-                "device": "0x2220000046d0893",
-                "preset": "AVCaptureSessionPreset1920x1080"
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {},
-            "filters": [
-                {
-                    "prev_ver": 520093697,
-                    "name": "Chroma Key",
-                    "uuid": "ce25d30a-26cd-4b75-8b2e-1a45c9826940",
-                    "id": "chroma_key_filter",
-                    "versioned_id": "chroma_key_filter_v2",
-                    "settings": {
-                        "similarity": 440,
-                        "smoothness": 10
-                    },
-                    "mixers": 0,
-                    "sync": 0,
-                    "flags": 0,
-                    "volume": 1.0,
-                    "balance": 0.5,
-                    "enabled": true,
-                    "muted": false,
-                    "push-to-mute": false,
-                    "push-to-mute-delay": 0,
-                    "push-to-talk": false,
-                    "push-to-talk-delay": 0,
-                    "hotkeys": {},
-                    "deinterlace_mode": 0,
-                    "deinterlace_field_order": 0,
-                    "monitoring_type": 0,
-                    "private_settings": {}
-                },
-                {
-                    "prev_ver": 520093697,
-                    "name": "Glitch",
-                    "uuid": "e31cf95e-57d5-4305-b3f5-35a79888b81c",
-                    "id": "shader_filter",
-                    "versioned_id": "shader_filter",
-                    "settings": {
-                        "from_file": true,
-                        "shader_file_name": "/Users/user/dotfiles/obs/glitch.shader"
-                    },
-                    "mixers": 0,
-                    "sync": 0,
-                    "flags": 0,
-                    "volume": 1.0,
-                    "balance": 0.5,
-                    "enabled": true,
-                    "muted": false,
-                    "push-to-mute": false,
-                    "push-to-mute-delay": 0,
-                    "push-to-talk": false,
-                    "push-to-talk-delay": 0,
-                    "hotkeys": {},
-                    "deinterlace_mode": 0,
-                    "deinterlace_field_order": 0,
-                    "monitoring_type": 0,
-                    "private_settings": {}
-                }
-            ]
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "Custom background v2",
-            "uuid": "945afb26-c2f2-4588-8177-331e36bf4fa0",
-            "id": "image_source",
-            "versioned_id": "image_source",
-            "settings": {
-                "file": "/Users/user/Pictures/wallet_background_bd.png"
-            },
-            "mixers": 0,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {},
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
-            "name": "macOS Audio Capture",
-            "uuid": "814dd7a9-3b17-4a32-8d6b-307b72cbe91d",
-            "id": "sck_audio_capture",
-            "versioned_id": "sck_audio_capture",
-            "settings": {},
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": true,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 520093697,
+            "prev_ver": 553648131,
             "name": "None",
             "uuid": "432d1793-8b96-4eb8-853d-4beb9ac50733",
             "id": "scene",
@@ -3096,10 +3217,56 @@
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "canvas_uuid": "6c69626f-6273-4c00-9d88-c5136d61696e",
             "private_settings": {}
         }
     ],
     "groups": [],
+    "scene_order": [
+        {
+            "name": "None"
+        },
+        {
+            "name": "Front"
+        },
+        {
+            "name": "Text 1"
+        },
+        {
+            "name": "Text 2"
+        },
+        {
+            "name": "Text 3"
+        },
+        {
+            "name": "Side"
+        },
+        {
+            "name": "Front (right)"
+        },
+        {
+            "name": "Front (left)"
+        },
+        {
+            "name": "Blank"
+        },
+        {
+            "name": "Waiting"
+        },
+        {
+            "name": "Front Raw"
+        },
+        {
+            "name": "Side Raw"
+        }
+    ],
+    "current_scene": "Front",
+    "current_program_scene": "Front",
+    "canvases": [],
+    "current_transition": "Fade",
+    "transition_duration": 300,
+    "transitions": [],
     "quick_transitions": [
         {
             "name": "Cut",
@@ -3123,13 +3290,10 @@
             "fade_to_black": true
         }
     ],
-    "transitions": [],
     "saved_projectors": [],
-    "current_transition": "Fade",
-    "transition_duration": 300,
     "preview_locked": false,
     "scaling_enabled": false,
-    "scaling_level": 0,
+    "scaling_level": 4,
     "scaling_off_x": 0.0,
     "scaling_off_y": 0.0,
     "virtual-camera": {
@@ -3156,6 +3320,21 @@
         },
         "scripts-tool": [
             {
+                "path": "/Users/user/dotfiles/obs/hold-filters.lua",
+                "settings": {
+                    "glitch_hotkey": [
+                        {
+                            "key": "OBS_KEY_J"
+                        }
+                    ],
+                    "matrix_hotkey": [
+                        {
+                            "key": "OBS_KEY_K"
+                        }
+                    ]
+                }
+            },
+            {
                 "path": "/Users/user/dotfiles/obs/idle-fps.lua",
                 "settings": {}
             }
@@ -3165,9 +3344,9 @@
         "x": 1920,
         "y": 1080
     },
-    "version": 2,
     "migration_resolution": {
         "x": 1920,
         "y": 1080
-    }
+    },
+    "version": 2
 }

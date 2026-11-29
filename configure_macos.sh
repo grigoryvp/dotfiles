@@ -493,6 +493,8 @@ _configure_vlc() {
 # Hardcoded release from github.com/exeldro/obs-shaderfilter/releases. The
 # .pkg holds just the plugin bundle and targets the system-wide plugin dir,
 # so the bundle is unpacked into the per-user one instead: no sudo needed.
+# 2.6.1 loads image textures only on OBS 33+: on older OBS it looks up
+# libobs functions that are inline there and silently leaves them blank.
 _install_obs_shaderfilter() {
   plugins="$HOME/Library/Application Support/obs-studio/plugins"
   if [ -e "$plugins/obs-shaderfilter.plugin" ]; then
@@ -586,6 +588,14 @@ _configure_obs() {
   ln -s ~/dotfiles/obs/scenes "$dir/scenes"
   _obs_ini_set Basic SceneCollection main
   _obs_ini_set Basic SceneCollectionFile main
+  # Effect hotkeys are plain keys, which must not fire in other apps
+  _obs_ini_set General HotkeyFocusType DisableHotkeysOutOfFocus
+  # Since OBS 33 a key is seen as held only through an event tap, which needs
+  # Input Monitoring even while OBS is focused: without it a held key is
+  # released right after the press.
+  open "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+  echo "Add OBS to Input Monitoring (+ if not listed) and press enter"
+  read -s
   echo "OBS configured"
 }
 

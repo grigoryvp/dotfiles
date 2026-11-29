@@ -1490,6 +1490,9 @@ configure() {
   # Input languages and locale
   defaults write -g AppleLanguages -array "en" "ru" "ja"
   defaults write -g AppleLocale -string "en_RU"
+  # Notion Calendar desktop ignores the "week start" setting and takes the
+  # first weekday from the app locale; "en" resolves to Sunday-first en-US.
+  defaults write com.cron.electron AppleLanguages -array "en-GB"
   _configure_input_sources
   # Instant dock auto hiding
   defaults write com.apple.dock autohide true

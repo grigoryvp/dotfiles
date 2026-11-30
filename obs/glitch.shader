@@ -50,11 +50,12 @@ uniform float tint_amount<
 > = 0.0;
 
 // sin-free hash: stable across GPUs after HLSL->GLSL translation.
+// Small multiplier keeps float32 fractions intact for inputs in the thousands
 float hash21(float2 p)
 {
-    p = frac(p * float2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return frac(p.x * p.y);
+    float3 p3 = frac(float3(p.x, p.y, p.x) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.x + p3.y) * p3.z);
 }
 
 float4 mainImage(VertData v_in) : TARGET
@@ -62,9 +63,11 @@ float4 mainImage(VertData v_in) : TARGET
     float2 uv = v_in.uv;
     float4 clean = image.Sample(textureSampler, uv);
 
+    // elapsed_time counts from OBS start; wrapped so hashes keep precision
+    float time = fmod(elapsed_time, 600.0);
     // Stepped time gives the choppy "decoder hiccup" feel.
-    float t = floor(elapsed_time * glitch_fps);
-    float burst = step(hash21(float2(floor(elapsed_time * burst_rate), 7.0)), burst_chance);
+    float t = floor(time * glitch_fps);
+    float burst = step(hash21(float2(floor(time * burst_rate), 7.0)), burst_chance);
 
     // Re-scaling per frame makes band heights vary.
     float band_scale = band_count * lerp(0.5, 1.5, hash21(float2(t, 3.1)));

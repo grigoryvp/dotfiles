@@ -88,11 +88,12 @@ uniform float4 glyph_color = {0.35, 1.0, 0.45, 1.0};
 // Must match GRID in matrix_atlas.py
 #define ATLAS_GRID 8.0
 
+// Small multiplier keeps float32 fractions intact for inputs in the thousands
 float hash21(float2 p)
 {
-    p = frac(p * float2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return frac(p.x * p.y);
+    float3 p3 = frac(float3(p.x, p.y, p.x) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.x + p3.y) * p3.z);
 }
 
 float4 mainImage(VertData v_in) : TARGET
@@ -102,7 +103,9 @@ float4 mainImage(VertData v_in) : TARGET
     float h = uv_size.y;
     float ct = cos(radians(tilt));
     float st = sin(radians(tilt));
-    float appear = saturate(elapsed_time_enable / fade_in);
+    // elapsed_time counts from OBS start and loses float32 precision in hours
+    float time = elapsed_time_enable;
+    float appear = saturate(time / fade_in);
 
     // Premultiplied layers
     float4 front = float4(0.0, 0.0, 0.0, 0.0);
@@ -120,7 +123,7 @@ float4 mainImage(VertData v_in) : TARGET
         float rx = radius_x * (1.0 + (hash21(float2(fi, 7.7)) - 0.5) * 2.0 * variation);
         float spin = speed * (1.0 + (hash21(float2(fi, 9.3)) - 0.5) * 2.0 * variation);
         float phase = 6.28318 * (fi / float(glyph_count) + hash21(float2(fi, 2.2)) * 0.3);
-        float turn = elapsed_time * spin * 6.28318 + phase;
+        float turn = time * spin * 6.28318 + phase;
         // Trail glyphs sit one glyph apart along the front of the ring
         float trail_step = trail_spacing * glyph_size / rx * sign(speed);
         for (int j = 0; j < 9; j++) {
@@ -140,7 +143,7 @@ float4 mainImage(VertData v_in) : TARGET
                 continue;
 
             float slot = fi * 9.0 + fj;
-            float tick = floor(elapsed_time * change_rate + hash21(float2(slot, 1.3)) * 10.0);
+            float tick = floor(time * change_rate + hash21(float2(slot, 1.3)) * 10.0);
             float idx = floor(hash21(float2(slot, tick)) * ATLAS_GRID * ATLAS_GRID);
             float2 cell = float2(idx - floor(idx / ATLAS_GRID) * ATLAS_GRID, floor(idx / ATLAS_GRID));
 

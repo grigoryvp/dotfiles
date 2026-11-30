@@ -1,5 +1,6 @@
-// obs-shaderfilter shader: intermittent horizontal bands of compression
-// artifacts (macroblocks, DCT ringing, broken motion vectors, chroma bleed).
+// obs-shaderfilter shader: horizontal bands of compression artifacts
+// (macroblocks, DCT ringing, broken motion vectors, chroma bleed) that break
+// through in short irregular tics, like a nervous twitch.
 // Applied after a chroma key, so alpha travels with the displaced pixels.
 
 uniform float intensity<
@@ -7,16 +8,21 @@ uniform float intensity<
     string widget_type = "slider";
     float minimum = 0.0; float maximum = 1.0; float step = 0.01;
 > = 0.7;
-uniform float burst_rate<
-    string label = "Burst re-roll rate (per sec)";
+uniform float tic_length<
+    string label = "Tic length (sec)";
     string widget_type = "slider";
-    float minimum = 0.5; float maximum = 20.0; float step = 0.1;
-> = 3.0;
-uniform float burst_chance<
-    string label = "Burst chance";
+    float minimum = 0.02; float maximum = 1.0; float step = 0.01;
+> = 0.15;
+uniform float tic_pause<
+    string label = "Average pause (sec)";
+    string widget_type = "slider";
+    float minimum = 0.05; float maximum = 3.0; float step = 0.05;
+> = 0.6;
+uniform float tic_chance<
+    string label = "Tic chance";
     string widget_type = "slider";
     float minimum = 0.0; float maximum = 1.0; float step = 0.01;
-> = 0.35;
+> = 0.75;
 uniform float band_count<
     string label = "Band count";
     string widget_type = "slider";
@@ -67,17 +73,31 @@ float4 mainImage(VertData v_in) : TARGET
     float time = fmod(elapsed_time, 600.0);
     // Stepped time gives the choppy "decoder hiccup" feel.
     float t = floor(time * glitch_fps);
-    float burst = step(hash21(float2(floor(time * burst_rate), 7.0)), burst_chance);
+
+    // Tics are scheduled from the key press, so the first one fires at once.
+    // The seed is the press moment: each hold gets its own rhythm.
+    float hold = elapsed_time_enable;
+    float seed = floor(fmod(elapsed_time - hold, 600.0));
+    float cycle = tic_length + tic_pause;
+    float tic = floor(hold / cycle);
+    float in_cycle = hold - tic * cycle;
+    float len = min(tic_length * lerp(0.5, 1.5, hash21(float2(tic, seed + 1.1))), cycle);
+    // Random onset within the cycle makes pauses uneven, and skipped cycles
+    // give an occasional longer calm
+    float start = tic < 0.5 ? 0.0 : hash21(float2(tic, seed + 2.3)) * (cycle - len);
+    float fired = tic < 0.5 ? 1.0 : step(hash21(float2(tic, seed + 3.7)), tic_chance);
+    float burst = fired * step(start, in_cycle) * step(in_cycle, start + len);
+    float amp = intensity * lerp(0.6, 1.0, hash21(float2(tic, seed + 4.9)));
 
     // Re-scaling per frame makes band heights vary.
     float band_scale = band_count * lerp(0.5, 1.5, hash21(float2(t, 3.1)));
     float band = floor(uv.y * band_scale);
-    float band_on = step(hash21(float2(band, t)), band_density * intensity) * burst;
+    float band_on = step(hash21(float2(band, t)), band_density * amp) * burst;
     if (band_on < 0.5)
         return clean;
 
     float2 px = uv * uv_size;
-    px.x += (hash21(float2(band, t + 11.0)) - 0.5) * max_shift * intensity * uv_size.x;
+    px.x += (hash21(float2(band, t + 11.0)) - 0.5) * max_shift * amp * uv_size.x;
 
     float2 blk = floor(px / block_size);
     float r = hash21(blk + t * 0.37);
@@ -91,7 +111,7 @@ float4 mainImage(VertData v_in) : TARGET
     float2 flat_uv = (floor(src / block_size) + 0.5) * block_size / uv_size;
     src_uv = lerp(src_uv, flat_uv, step(0.6, r));
 
-    float ca = block_size * 0.5 * intensity / uv_size.x;
+    float ca = block_size * 0.5 * amp / uv_size.x;
     float4 base = image.Sample(textureSampler, src_uv);
     float4 c;
     c.r = image.Sample(textureSampler, src_uv + float2(ca, 0.0)).r;
@@ -103,7 +123,7 @@ float4 mainImage(VertData v_in) : TARGET
     float2 cell = frac(src / block_size);
     float2 k = floor(float2(hash21(blk + 9.1), hash21(blk + 2.9)) * 4.0) + 1.0;
     float dct = cos(cell.x * 3.14159 * k.x) * cos(cell.y * 3.14159 * k.y);
-    c.rgb += dct * 0.12 * intensity;
+    c.rgb += dct * 0.12 * amp;
 
     float levels = lerp(4.0, 16.0, r);
     c.rgb = floor(c.rgb * levels) / levels;

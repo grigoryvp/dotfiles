@@ -761,13 +761,14 @@ local CLIP_PASTE_IMAGE_DELAY = 0.5
 local CLIP_FOCUS_DELAY = 0.2
 
 
--- Pastes whatever `write` puts on the clipboard into the focused app and
--- puts back what was there before. Writing is left to the caller since plain
--- text and named clipboard slots are stored differently
-function App:_pasteViaClipboard(write)
-  local wnd = hs.window.frontmostWindow()
-  if not wnd then return end
-  local app = wnd:application()
+-- Pastes whatever `write` puts on the clipboard into `app` (the focused app
+-- by default) and puts back what was there before. Writing is left to the
+-- caller since plain text and named clipboard slots are stored differently
+function App:_pasteViaClipboard(write, app)
+  -- Not via the frontmost window: apps can refuse accessibility (Slack does
+  -- at times), and then the window of some other app is reported instead
+  app = app or hs.application.frontmostApplication()
+  if not app then return end
 
   local oldClipboard = hs.pasteboard.uniquePasteboard()
   hs.pasteboard.writeAllData(oldClipboard, hs.pasteboard.readAllData(nil))
@@ -794,10 +795,10 @@ function App:_pasteViaClipboard(write)
 end
 
 
-function App:_paste(text)
+function App:_paste(text, app)
   self:_pasteViaClipboard(function()
     hs.pasteboard.setContents(text)
-  end)
+  end, app)
 end
 
 
@@ -2545,9 +2546,15 @@ function App:_createSymbolPicker()
     -- hs.window.filter sometimes loses track of an app's windows, so its
     -- focus history can't be trusted to know where the picker was opened
     local window = self.symbolPickerOldWindow
+    local app = self.symbolPickerOldApp
     self.symbolPickerOldWindow = nil
+    self.symbolPickerOldApp = nil
     if window then
       window:focus()
+    elseif app then
+      -- No window if the app refuses accessibility, the filter's focus
+      -- history won't have it either and would focus some other app
+      app:activate()
     else
       focusLastFocused()
     end
@@ -2556,10 +2563,10 @@ function App:_createSymbolPicker()
       return
     end
 
-    -- Focus comes back asynchronously, and pasting picks the app to send the
-    -- keystroke to, so it waits for the chooser to be out of the way
+    -- Focus comes back asynchronously, so the paste waits for the chooser to
+    -- be out of the way
     runLater(CLIP_FOCUS_DELAY, function()
-      self:_paste(choice["symbol"])
+      self:_paste(choice["symbol"], app)
     end)
     hs.keycodes.setLayout(self.symbolPickerOldLayout)
   end
@@ -2584,6 +2591,7 @@ function App:showSymbolPicker()
 
   if not self.symbolPicker:isVisible() then
     self.symbolPickerOldWindow = hs.window.focusedWindow()
+    self.symbolPickerOldApp = hs.application.frontmostApplication()
   end
   self.symbolPickerOldLayout = hs.keycodes.currentLayout()
   hs.keycodes.setLayout("ABC")

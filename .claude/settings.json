@@ -131,9 +131,7 @@
       }
     ]
   },
-  "enabledPlugins": {
-    "chrome-devtools-mcp@chrome-devtools-plugins": true
-  },
+  "enabledPlugins": {},
   "extraKnownMarketplaces": {
     "chrome-devtools-plugins": {
       "source": {
@@ -150,16 +148,16 @@
     }
   },
   "tui": "fullscreen",
+  "voice": {
+    "enabled": true,
+    "mode": "hold"
+  },
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
   "preferredNotifChannel": "iterm2_with_bell",
   "terminalProgressBarEnabled": false,
+  "voiceEnabled": true,
   "messageIdleNotifThresholdMs": 5000,
   "diffSidebarOpen": false,
-  "showStatusInTerminalTab": false,
-  "voiceEnabled": true,
-  "voice": {
-    "enabled": true,
-    "mode": "hold"
-  }
+  "showStatusInTerminalTab": false
 }

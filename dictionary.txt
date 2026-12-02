@@ -70,6 +70,7 @@ addsitedir
 ADHD
 Adiyah
 ADK
+Adleman
 Adya
 Aerospike
 Aetherwind
@@ -251,6 +252,7 @@ bzr
 cachetools
 CachyOS
 Cadigan
+CADO
 Caeserius
 Cameria
 CAPEX
@@ -1098,6 +1100,7 @@ mobiledev
 mochajs
 modelcontextprotocol
 modelinfo
+modexp
 modifiermapping
 modulepath
 Mojolicious
@@ -1461,6 +1464,7 @@ Rin
 Ringmail
 rippy
 Riverhold
+Rivest
 rjsf
 rkt
 RL
@@ -1563,6 +1567,7 @@ SFT
 SFX
 Shakari
 shalerb
+Shamir
 Shattersword
 shell'ов
 Sheth

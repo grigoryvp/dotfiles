@@ -798,13 +798,13 @@
                         "from_file": true,
                         "shader_file_name": "/Users/user/dotfiles/obs/glitch.shader",
                         "burst_chance": 1.0,
+                        "intensity": 0.7,
                         "tic_length": 0.25,
                         "tic_pause": 0.5,
                         "tic_chance": 1.0,
-                        "tint_amount": 0.11,
-                        "intensity": 0.7,
                         "band_density": 0.5,
-                        "block_size": 32.0
+                        "block_size": 32.0,
+                        "tint_amount": 0.11
                     },
                     "mixers": 0,
                     "sync": 0,

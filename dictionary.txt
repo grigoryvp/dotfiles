@@ -1642,6 +1642,7 @@ Starforge
 starkbank
 starlark
 starlette
+startrek
 startswith
 statement'ов
 staticmethod
@@ -1877,6 +1878,7 @@ usde
 userbot
 usercustomize
 userdata
+userdict
 userinfo
 usermod
 USERPROFILE
@@ -2111,6 +2113,7 @@ zx
 бакет
 баристы
 Бартунова
+Басси
 батча
 батчами
 батчевание
@@ -2137,6 +2140,7 @@ zx
 Бобук
 Бодрийяр
 бо́льшая
+брендбук
 Бреттон-Вудская
 Брока
 булевого
@@ -2314,6 +2318,7 @@ zx
 консьюмеров
 консьюмеры
 контейнеризированных
+контрибьютора
 контринтуитивен
 контринтуитивному
 корутину

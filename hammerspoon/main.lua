@@ -40,6 +40,7 @@ function App:new(createRight)
   -- key 90 contains value of 1000 that means that it took 1000 seconds for
   -- a battery to discharge from 90 to 89 percents.
   inst.batteryDecHistory = {}
+  inst.dockPid = nil
   inst.tgDock = nil
   inst.mimeDock = nil
   inst.mailDock = nil
@@ -1100,6 +1101,22 @@ function App:getDockItems()
   self.dock = hs.application.find("^Dock$")
   if not self.dock then
     return
+  end
+  -- Dock restart invalidates the cached elements of its items
+  local dockPid = self.dock:pid()
+  if dockPid ~= self.dockPid then
+    self.dockPid = dockPid
+    self.tgDock = nil
+    self.mimeDock = nil
+    self.mailDock = nil
+    self.heyDock = nil
+    self.slackDock = nil
+    self.discordDock = nil
+    self.waDock = nil
+    self.telemostDock = nil
+    self.notionDock = nil
+    self.linearDock = nil
+    self.itermDock = nil
   end
   local dockElement = hs.axuielement.applicationElement(self.dock)
   -- Nil until accessibility access is granted in system settings

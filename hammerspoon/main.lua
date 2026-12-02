@@ -1158,10 +1158,14 @@ function App:onHeartbeat()
   local lastCpuIdle = self.lastCpuUsage.overall.idle
   local idleDiff = curCpuUsage.overall.idle - lastCpuIdle
   self.lastCpuUsage = curCpuUsage
-  local cpuLoad = activeDiff / (activeDiff + idleDiff)
-  table.insert(self.cpuLoadHistory, cpuLoad)
-  if #self.cpuLoadHistory > self.maxCpuLoadHistory then
-    table.remove(self.cpuLoadHistory, 1)
+  -- Ticks can stay the same between heartbeats, and the NaN of 0/0 made
+  -- the graph drawing throw, which stops the heartbeat timer for good
+  if activeDiff + idleDiff > 0 then
+    local cpuLoad = activeDiff / (activeDiff + idleDiff)
+    table.insert(self.cpuLoadHistory, cpuLoad)
+    if #self.cpuLoadHistory > self.maxCpuLoadHistory then
+      table.remove(self.cpuLoadHistory, 1)
+    end
   end
 
   -- Updating too often yields high CPU usage

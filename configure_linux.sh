@@ -56,6 +56,24 @@ HandleLidSwitchDocked=ignore'
   echo "Lid switch configured"
 }
 
+# The per-user gsettings don't apply at the GDM login screen, so a headless
+# desktop with nobody logged in suspends after the greeter's idle timeout
+_disable_sleep_without_battery() {
+  for supply in /sys/class/power_supply/*; do
+    if [ "$(cat "$supply/type" 2>/dev/null)" = "Battery" ]; then
+      echo "Battery found, sleep left enabled"
+      return 0
+    fi
+  done
+  targets="sleep.target suspend.target hibernate.target hybrid-sleep.target"
+  if [ "$(systemctl is-enabled $targets 2>/dev/null | sort -u)" = "masked" ]; then
+    echo "Sleep already disabled"
+    return 0
+  fi
+  sudo systemctl mask $targets
+  echo "Sleep disabled"
+}
+
 _clone_dotfiles() {
   if [ -e ~/dotfiles ]; then
     echo "Dotfiles already cloned"
@@ -853,6 +871,7 @@ configure() {
   # Group settings that require sudo together
 
   _configure_lid
+  _disable_sleep_without_battery
   _clone_dotfiles
   if [ -z "$SERVER" ]; then
     _install_keyd

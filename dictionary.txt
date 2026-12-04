@@ -109,6 +109,7 @@ anyio
 AOC
 aoe
 AOT
+apiserver
 apk
 APM
 APNG
@@ -347,6 +348,7 @@ convolutional
 cookiecutter
 cooldown
 corebrightnessd
+coredns
 coreutils
 Cortana
 cowork
@@ -918,6 +920,7 @@ ksh
 KTC
 kubeadm
 kubeconfig
+kubelet
 Kulemak
 Kurgal
 KVM
@@ -1700,6 +1703,7 @@ suppresssample
 suppresssamplenum
 sus
 Svalinn
+svclb
 SWE-Bench
 Swiftblade
 swiftenv

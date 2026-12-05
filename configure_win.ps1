@@ -323,7 +323,7 @@ class App {
       # Notion Calendar
       $this._installApp("Notion.NotionCalendar");
       # Torrent client
-      $this._installApp("qBittorrent.qBittorrent");
+      $this._installApp("Transmission.Transmission");
       # Video player
       $this._installApp("VideoLAN.VLC");
       # Trello

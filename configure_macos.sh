@@ -130,6 +130,7 @@ lunar
 elgato-control-center
 mimestream
 vlc
+transmission
 zoom
 notion
 notion-calendar
@@ -301,42 +302,6 @@ _install_flameshot() {
   rm "./$dmg"
   if [ $ret -ne 0 ]; then
     echo "❌ Failed to copy Flameshot.app into /Applications, aborting" >&2
-    exit 1
-  fi
-}
-
-# Hardcoded build from
-# sourceforge.net/projects/qbittorrent/files/qbittorrent-mac
-# since the macOS build is not published on github with the other ones
-_install_qbittorrent() {
-  if [ -e /Applications/qBittorrent.app ]; then
-    echo "qBittorrent already installed"
-    return 0
-  fi
-  ver="5.2.3"
-  dmg="qbittorrent-$ver.dmg"
-  url="https://downloads.sourceforge.net/qbittorrent/qbittorrent-mac"
-  url="$url/qbittorrent-$ver/$dmg"
-  echo "Downloading qBittorrent $ver..."
-  if ! curl -fLSs -o "./$dmg" "$url"; then
-    echo "❌ Failed to download '$url', aborting" >&2
-    exit 1
-  fi
-  vol=$(hdiutil attach "./$dmg" -nobrowse | grep -o '/Volumes/.*' | tail -1)
-  if [ -z "$vol" ]; then
-    echo "❌ Failed to mount './$dmg', aborting" >&2
-    rm "./$dmg"
-    exit 1
-  fi
-  echo "Installing qBittorrent..."
-  # App in the image is lowercase: name the copy so Finder and the Dock tile
-  # show the official spelling
-  cp -R "$vol/qbittorrent.app" /Applications/qBittorrent.app
-  ret=$?
-  hdiutil detach "$vol" 1>/dev/null
-  rm "./$dmg"
-  if [ $ret -ne 0 ]; then
-    echo "❌ Failed to copy qBittorrent.app into /Applications, aborting" >&2
     exit 1
   fi
 }
@@ -1367,8 +1332,6 @@ configure() {
   _install_flameshot
   _configure_flameshot
   open -a Flameshot
-
-  _install_qbittorrent
 
   _install_menubartint
   _configure_menubartint

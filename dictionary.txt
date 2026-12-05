@@ -151,6 +151,7 @@ atexit
 Atoi
 ATX
 Atziri
+auditd
 Aul
 autobuild
 autoencoders
@@ -340,6 +341,7 @@ columnconfigure
 conce
 confeta
 Configurator
+contaier
 contextlib
 contextmanager
 contextvars
@@ -352,6 +354,7 @@ coredns
 coreutils
 Cortana
 cowork
+cpulimit
 cpupower
 cpython
 craftable
@@ -373,6 +376,7 @@ customendpoint
 cwd
 Cystcaller
 Cython
+Daemonless
 Daggerfoot
 Dagster
 DALL-E
@@ -482,6 +486,7 @@ dtrace
 dtruss
 Dualstring
 duckdb
+dumpable
 dunder
 Dunerunner
 Duolingo
@@ -570,6 +575,7 @@ Feedly
 Fenumal
 Fenumus
 ffi
+FHS
 fi
 Fidium
 fidonet
@@ -646,6 +652,7 @@ GG
 GGUF
 gh
 gh-deploy
+Ghostty
 Gianna
 Giantslayer
 gibibyte
@@ -733,6 +740,7 @@ HEALTHCHECK
 Heartcarver
 Hedgewitch
 Heraldric
+herdr
 heredocs
 Heretech
 Hestra
@@ -768,6 +776,7 @@ httpx
 HTX
 huggingface
 hvac
+hw
 HX
 Hydrascale
 hyperliquid
@@ -928,6 +937,8 @@ kwargs
 kyc
 Lacewood
 Lakehouse
+Landlock
+Landrun
 Langa
 langchain
 langgraph
@@ -954,6 +965,7 @@ libadwaita
 libbz
 libc
 libexec
+libghostty
 libinput
 libmagic
 libncursesw
@@ -998,7 +1010,9 @@ Loreweave
 Loricated
 Lorrata
 lru
+lsb
 LSMT
+lsns
 lsp
 lsusb
 LTAP
@@ -1122,6 +1136,7 @@ MRKT
 MRO
 msbuild
 msgpack
+msgspec
 mspaint
 MSVC
 MSVCRT
@@ -1148,6 +1163,7 @@ mysite
 mysqldump
 mysuppress
 nacl
+namedtuple
 Nanbeige
 nanodjango
 NAS
@@ -1155,6 +1171,7 @@ nbsp
 ncase
 ncdu
 nclibs
+ncpu
 needspace
 Nemotron
 Nenet
@@ -1172,6 +1189,14 @@ netsh
 networkd
 neuroenergetics
 Neuroscientists
+NEWCGROUP
+NEWIPC
+NEWNET
+NEWNS
+NEWPID
+NEWTIME
+NEWUSER
+NEWUTS
 nextjs
 nftables
 Ngakanu
@@ -1185,6 +1210,7 @@ Niko
 Nimis
 Nir
 nircmd
+NIS
 njk
 NLP
 NMDA
@@ -1247,6 +1273,7 @@ oneshot
 oneside
 ontico
 Onui
+oom
 OOP
 opam
 openclaw
@@ -1346,10 +1373,12 @@ programdata
 protobufjs
 protoc
 psql
+pstree
 psu
 Psyco
 psycopg2
 pth
+pthread
 PTK
 ptpython
 Ptyxis
@@ -1543,6 +1572,7 @@ SDLC
 SDP
 Seasonic
 Seastorm
+seccomp
 Securityscorecard
 Secutor
 sed
@@ -1582,11 +1612,14 @@ shutil
 Sidereus
 SIGALRM
 sigcheck
+SIGCHLD
+SIGHAND
 significand
 SIGTRAP
 SIGTSTP
 SIGURG
 Silverlight
+simnalamburt
 Simula
 Siphoner
 Sirenscale
@@ -1609,6 +1642,7 @@ smol-toml
 smoothcsv
 Smoulderstrike
 SMPP
+smstelegram
 SNC
 SNI
 sniffio
@@ -1699,6 +1733,7 @@ Sulphuric
 sumsub
 Sunfire
 Superintelligence
+Superlogical
 suppresssample
 suppresssamplenum
 sus
@@ -1720,6 +1755,7 @@ Synthflesh
 syscall
 syscalls
 sysconfig
+sysctlbyname
 systemsetup
 SZ
 T͓
@@ -1890,6 +1926,7 @@ userdata
 userdict
 userinfo
 usermod
+userns
 USERPROFILE
 userspace
 usr
@@ -2043,6 +2080,7 @@ XC
 xcodes
 Xesht
 xkb
+XNU
 XOFF
 xon
 Xopec
@@ -2209,7 +2247,9 @@ zx
 дандер-методов
 дандер-методы
 дандер-функций
+датакласс
 датаклассах
+датаклассы
 датасетах
 датацентрами
 датацентрах

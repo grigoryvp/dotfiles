@@ -282,6 +282,7 @@ CFP
 cfprefsd
 CFURL
 Chaber
+Chainlink
 Chainmail
 Chakram
 characterised
@@ -1188,6 +1189,8 @@ mysite
 mysqldump
 mysuppress
 nacl
+Nadal
+Nakamoto
 namedtuple
 Nanbeige
 nanodjango
@@ -1260,6 +1263,7 @@ notif
 notunes
 NPC
 npmignore
+nsenter
 nsis
 NSSM
 NTFS
@@ -1627,6 +1631,7 @@ Serpentscale
 servicelb
 Seske
 setdefault
+setns
 setproctitle
 setrestartfreeze
 settimezone
@@ -2482,6 +2487,7 @@ zx
 моржика
 Мосигры
 МРТ
+мультипарадигменным
 Мультитул
 мутабелен
 Мутабельная
@@ -2711,6 +2717,7 @@ zx
 слайсах
 слайсе
 слайсов
+Смарт
 снапшоте
 снепшот
 созвонов

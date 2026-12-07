@@ -422,8 +422,13 @@ function usage:_bars(provider, now)
 end
 
 
+-- The elements of the canvas and of the item icon, and the width of the
+-- drawing. The logos are in the icon, a template image: macOS draws it in
+-- its menu bar text color, which follows the wallpaper and not the system
+-- theme, and has no API to read it. A busy logo is on the canvas instead.
 function usage:_elements(now)
   local elements = {}
+  local iconElements = {}
   local x = 0
   for i, provider in ipairs(providers) do
     if i > 1 then x = x + gap end
@@ -432,14 +437,15 @@ function usage:_elements(now)
     if self._logos[provider.name] then
       local logoFrame = {x = x, y = (menuHeight - logo.h) / 2, w = logo.w,
         h = logo.h}
-      table.insert(elements, {
+      local busy = self._busy[provider.name]
+      table.insert(busy and elements or iconElements, {
         type = "image",
         image = self._logos[provider.name],
         frame = logoFrame,
         imageAlpha = stale and 0.4 or 1,
         imageScaling = "scaleProportionally",
       })
-      if self._busy[provider.name] then
+      if busy then
         -- Colors only the pixels of the logo, keeping their alpha
         table.insert(elements, {
           type = "rectangle",
@@ -491,7 +497,7 @@ function usage:_elements(now)
     end
     x = x + frame.w
   end
-  return elements, x
+  return elements, iconElements, x
 end
 
 
@@ -512,20 +518,22 @@ function usage:_render()
   local key = table.concat(parts, " ")
   if key == self._renderKey then return end
   self._renderKey = key
-  local elements, width = self:_elements(now)
+  local elements, iconElements, width = self:_elements(now)
   self._canvas:replaceElements(elements)
+  -- The icon starts with the drawing and is narrower by the item padding,
+  -- so the bars on the right are only the padding of the neighbor away
+  -- from it. The neighbor on the left is two paddings away.
+  local icon = hs.canvas.new({
+    x = 0,
+    y = 0,
+    w = width - itemPadding,
+    h = menuHeight,
+  })
+  icon:replaceElements(iconElements)
+  self._item:setIcon(icon:imageFromCanvas(), true)
+  icon:delete()
   if width ~= self._width then
     self._width = width
-    -- Narrower than the drawing by the item padding, so the canvas covers
-    -- it and the neighbors are only their own padding away
-    local placeholder = hs.canvas.new({
-      x = 0,
-      y = 0,
-      w = width - itemPadding * 2,
-      h = menuHeight,
-    })
-    self._item:setIcon(placeholder:imageFromCanvas(), false)
-    placeholder:delete()
     self:place()
   end
 end
@@ -541,7 +549,8 @@ function usage:place()
     self._canvas:hide()
     return
   end
-  local x = frame.x + (frame.w - self._width) / 2
+  -- Over the icon, see usage:_render()
+  local x = frame.x + itemPadding
   local y = frame.y + (frame.h - menuHeight) / 2
   local cur = self._canvas:frame()
   if cur.x ~= x or cur.y ~= y or cur.w ~= self._width then

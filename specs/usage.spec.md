@@ -1,7 +1,7 @@
 # Subscription Usage
 
 The usage of the AI subscriptions in the menu bar: Claude, Codex and
-Antigravity, each as a white logo and two bars, the 5-hour window on the
+Antigravity, each as a logo and two bars, the 5-hour window on the
 left and the weekly one on the right. A click shows the percentages and
 reset times.
 
@@ -17,7 +17,7 @@ Status: done.
   draws the item, builds the menu. Its item is created by `menuitem:new()`
   before the battery item, so it is placed right of the battery: a menu
   bar item is placed left of those created before it.
-- **Logos** (`hammerspoon/usage-*.svg`): white, loaded by `hs.image`. The
+- **Logos** (`hammerspoon/usage-*.svg`): loaded by `hs.image`. The
   Claude one is the Claude Code pixel-art mascot, 12x8 pixels drawn at
   1.5 pt per pixel to stay sharp on Retina. OpenAI and Gemini are from
   Simple Icons.
@@ -62,11 +62,15 @@ that is missing or of another type means no value.
 - **Bars**: in the style of the CPU graph, black with a gray frame, the
   height of the menu bar, 4 pt wide, with a dark gray line between the two. Height is the percent, at least 2 pt. Green under
   30%, orange under 80%, red from 80%.
-- **Gaps**: 8 pt between logos and bars, and to the icons of the neighbor
-  items. macOS pads an item icon by 8 pt on each side, so the item is a
-  transparent placeholder narrower by the padding, and a canvas over it
-  draws the logos and bars, following the item on each menu update of
-  `main.lua`, every second.
+- **Logo color**: the logos are the item icon, a template image, so macOS
+  draws them in its menu bar text color. The menu bar follows the
+  wallpaper and not the system theme, and the only way to read its
+  appearance, JXA in the Hammerspoon process, leaks ~2 MB per call.
+- **Gaps**: 8 pt between logos and bars, and to the right neighbor; 16 pt
+  to the left one. macOS pads an item icon by 8 pt on each side, so the
+  icon starts with the drawing and is narrower than it by the padding. A
+  canvas over the icon draws the bars and a busy logo, following the item
+  on each menu update of `main.lua`, every second.
 - **Reset**: a window past its reset time shows 0 until the next poll.
 - **Stale**: values older than 3 poll intervals are gray and the logo is
   dimmed. No value yet: no bar.

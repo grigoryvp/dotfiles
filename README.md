@@ -125,6 +125,29 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/grigoryvp/dotfiles/HEAD/co
 # * iTunes/Preferences/Devices/Prevent from syncing automatically
 ```
 
+## Login agents
+
+MCP servers are reached through the 1mcp gateway set up by
+`configure_macos.sh` (`specs/1mcp.spec.md`). Its OAuth consent page asks for
+the `admin` password:
+
+```sh
+security find-generic-password -s 1mcp-admin -a admin -w
+```
+
+```sh
+# Direct connections from before the gateway
+claude mcp remove sketch
+claude mcp remove mcp-tg
+claude mcp add --transport http --scope user 1mcp http://127.0.0.1:3050/mcp
+claude mcp login 1mcp
+codex mcp add 1mcp --url http://127.0.0.1:3050/mcp
+codex mcp login 1mcp
+# agy has no MCP OAuth: stdio proxy with a token for the local gateway
+1mcp auth login --context local
+agy mcp add 1mcp -- ~/.local/bin/1mcp proxy --context local
+```
+
 ## Todo
 
 * Ignore subsequent "down" events on buttons that emulate mouse buttons.

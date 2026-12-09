@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "telegram": {
+      "command": "mcp-tg.sh",
+      "tags": ["telegram"],
+      "restartOnExit": true
+    },
+    "sketch": {
+      "command": "app_bridge.py",
+      "args": [
+        "--app", "com.bohemiancoding.sketch3",
+        "--url", "http://localhost:31126/mcp"
+      ],
+      "tags": ["sketch"],
+      "restartOnExit": true
+    },
+    "anki": {
+      "command": "app_bridge.py",
+      "args": [
+        "--app", "net.ankiweb.anki",
+        "--url", "http://127.0.0.1:3141/",
+        "--token-env", "ANKIMCP_API_KEY"
+      ],
+      "tags": ["anki"],
+      "restartOnExit": true
+    }
+  }
+}

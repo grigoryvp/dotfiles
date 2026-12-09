@@ -158,6 +158,8 @@ glow
 protobuf
 protoc-gen-go
 lexfrei/tap/mcp-tg
+sketch
+anki
 EOF
   _brew_install "$@"
 }
@@ -1244,6 +1246,233 @@ _clone_skills() {
   done
 }
 
+# Secrets of the 1mcp backends (1mcp/mcp.json), kept out of the repository.
+# Each is appended only when missing, so the database is unlocked once.
+_write_env_secrets() {
+  touch ~/.env
+  chmod 600 ~/.env
+  if ! grep -q '^export TELEGRAM_APP_ID=' ~/.env; then
+    db=~/dotfiles/auth/passwords.kdbx
+    until out=$(keepassxc-cli show --show-protected \
+      --attributes api_id --attributes api_hash "$db" Telegram); do :; done
+    id=$(echo "$out" | sed -n 1p)
+    hash=$(echo "$out" | sed -n 2p)
+    if [ -z "$id" ] || [ -z "$hash" ]; then
+      echo "❌ No api_id/api_hash in the Telegram entry, aborting" >&2
+      exit 1
+    fi
+    printf 'export TELEGRAM_APP_ID=%s\nexport TELEGRAM_APP_HASH=%s\n' \
+      "$id" "$hash" >> ~/.env
+  fi
+  # Without a key the AnkiMCP add-on serves any local process
+  if ! grep -q '^export ANKIMCP_API_KEY=' ~/.env; then
+    printf 'export ANKIMCP_API_KEY=%s\n' "$(openssl rand -hex 32)" >> ~/.env
+  fi
+}
+
+# 1mcp runs mcp-tg over stdio. The HTTP daemon of the brew formula would use
+# the same session at the same time, and Telegram revokes a session key seen
+# from two places.
+_configure_mcp_tg() {
+  brew services stop mcp-tg >/dev/null 2>&1 || true
+  # Keychain item written by "mcp-tg login"
+  if security find-generic-password -s mcp-tg >/dev/null 2>&1; then
+    echo "mcp-tg already logged in"
+    return 0
+  fi
+  echo "Log in to Telegram for mcp-tg"
+  if ! (. ~/.env && mcp-tg login); then
+    echo "❌ Failed to log in mcp-tg, aborting" >&2
+    exit 1
+  fi
+}
+
+# The MCP server starts with Sketch, which 1mcp/app_bridge.py launches on
+# demand
+_configure_sketch() {
+  defaults write com.bohemiancoding.sketch3 mcpServerAutostart -bool true
+  echo "Sketch configured"
+}
+
+_anki_running() {
+  [ -n "$(lsappinfo find bundleid=net.ankiweb.anki)" ]
+}
+
+_anki_quit() {
+  if ! _anki_running; then
+    return 0
+  fi
+  osascript \
+    -e 'ignoring application responses' \
+    -e 'tell application id "net.ankiweb.anki" to quit' \
+    -e 'end ignoring'
+  i=0
+  while _anki_running; do
+    if [ $i -ge 100 ]; then
+      echo "❌ Anki did not quit, aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+}
+
+# AnkiMCP add-on (ankimcp.ai), hardcoded release from
+# github.com/ankimcp/anki-mcp-server-addon/releases. The dir is named by its
+# AnkiWeb code, so Anki updates it from AnkiWeb later.
+_configure_anki() {
+  # Anki writes add-on settings back to meta.json on exit
+  _anki_quit
+  addons="$HOME/Library/Application Support/Anki2/addons21"
+  # AnkiConnect: one more HTTP server with no authentication
+  rm -rf "$addons/2055492159"
+  dir="$addons/124672614"
+  if [ -e "$dir/__init__.py" ]; then
+    echo "AnkiMCP already installed"
+  else
+    ver="0.42.0"
+    url="https://github.com/ankimcp/anki-mcp-server-addon/releases/download"
+    url="$url/v$ver/anki_mcp_server.ankiaddon"
+    echo "Downloading AnkiMCP $ver..."
+    tmp=$(mktemp -d)
+    if ! curl -fLSs -o "$tmp/addon.zip" "$url"; then
+      echo "❌ Failed to download '$url', aborting" >&2
+      rm -rf "$tmp"
+      exit 1
+    fi
+    mkdir -p "$dir"
+    unzip -q -o "$tmp/addon.zip" -d "$dir"
+    ret=$?
+    rm -rf "$tmp"
+    if [ $ret -ne 0 ]; then
+      echo "❌ Failed to unpack AnkiMCP, aborting" >&2
+      exit 1
+    fi
+  fi
+  meta="$dir/meta.json"
+  if ! [ -e "$meta" ]; then
+    echo '{}' > "$meta"
+  fi
+  # Without "mod" Anki takes the add-on for outdated and offers an update
+  # from AnkiWeb. The manifest carries the release time.
+  mod=$(yq '.mod' "$dir/manifest.json")
+  key=$(sed -n 's/^export ANKIMCP_API_KEY=//p' ~/.env)
+  if ! MOD="$mod" KEY="$key" yq -i '
+    .name = "AnkiMCP Server" |
+    .mod = (.mod // env(MOD)) |
+    .config.http_api_key = strenv(KEY)' "$meta"; then
+    echo "❌ Failed to configure AnkiMCP, aborting" >&2
+    exit 1
+  fi
+  echo "Anki configured"
+}
+
+# Hardcoded release from github.com/1mcp-app/agent/releases
+_install_1mcp() {
+  ver="0.40.4"
+  if [ "$(~/.local/bin/1mcp --version 2>/dev/null)" = "$ver" ]; then
+    echo "1mcp $ver already installed"
+    return 0
+  fi
+  if [ "$(uname -m)" = "arm64" ]; then
+    name="1mcp-darwin-arm64"
+  else
+    name="1mcp-darwin-x64"
+  fi
+  url="https://github.com/1mcp-app/agent/releases/download/v$ver/$name.tar.gz"
+  echo "Downloading 1mcp $ver..."
+  tmp=$(mktemp -d)
+  if ! curl -fLSs -o "$tmp/1mcp.tar.gz" "$url"; then
+    echo "❌ Failed to download '$url', aborting" >&2
+    rm -rf "$tmp"
+    exit 1
+  fi
+  mkdir -p ~/.local/bin
+  tar -xzf "$tmp/1mcp.tar.gz" -C "$tmp" && mv "$tmp/$name" ~/.local/bin/1mcp
+  ret=$?
+  rm -rf "$tmp"
+  if [ $ret -ne 0 ]; then
+    echo "❌ Failed to unpack 1mcp, aborting" >&2
+    exit 1
+  fi
+}
+
+# The OAuth consent page of 1mcp asks for the admin password
+_bootstrap_1mcp_admin() {
+  if security find-generic-password -s 1mcp-admin -a admin >/dev/null 2>&1
+  then
+    echo "1mcp admin already created"
+    return 0
+  fi
+  pass=$(openssl rand -hex 16)
+  if ! ~/.local/bin/1mcp admin bootstrap --username admin --password "$pass"
+  then
+    echo "❌ Failed to create 1mcp admin, aborting" >&2
+    exit 1
+  fi
+  security add-generic-password -s 1mcp-admin -a admin -w "$pass"
+}
+
+# MCP gateway for all agents (README.md "Login agents"). The PATH lets
+# 1mcp/mcp.json name its commands without the home dir.
+_configure_1mcp() {
+  mkdir -p ~/.config/1mcp
+  ln -fs ~/dotfiles/1mcp/mcp.json ~/.config/1mcp/mcp.json
+  ~/.local/bin/1mcp telemetry disable >/dev/null
+  label="app.1mcp.agent"
+  plist="$HOME/Library/LaunchAgents/$label.plist"
+  path="$HOME/dotfiles/1mcp:$HOME/.local/bin:$HOME/.local/share/mise/shims"
+  path="$path:/opt/homebrew/bin:/usr/bin:/bin"
+  mkdir -p "$HOME/Library/LaunchAgents"
+  cat > "$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$HOME/.local/bin/1mcp</string>
+    <string>serve</string>
+    <string>--transport</string><string>http</string>
+    <string>--host</string><string>127.0.0.1</string>
+    <string>--port</string><string>3050</string>
+    <string>--external-url</string><string>http://127.0.0.1:3050</string>
+    <string>--enable-auth</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>$path</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/1mcp.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/1mcp.log</string>
+</dict></plist>
+EOF
+  # A loaded agent keeps the old plist and binary. Bootout returns before the
+  # agent is gone, and bootstrap fails until it is.
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+  i=0
+  until launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null; do
+    if [ $i -ge 100 ]; then
+      echo "❌ Failed to load '$plist', aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+  i=0
+  until curl -sf -m 1 http://127.0.0.1:3050/health/live >/dev/null; do
+    if [ $i -ge 150 ]; then
+      echo "❌ 1mcp did not start, see ~/Library/Logs/1mcp.log" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+  _bootstrap_1mcp_admin
+  echo "1mcp configured"
+}
+
 test() {
   _configure_wox
 }
@@ -1409,7 +1638,7 @@ configure() {
 
   _clone_skills
 
-  if ! [ -e ~/.enc ]; then
+  if ! [ -e ~/.env ]; then
     printf '# Machine-specific claude config\n' > ~/.env
     printf 'export ANTHROPIC_MODEL=opus\n' >> ~/.env
     printf 'export CLAUDE_CODE_EFFORT_LEVEL=high\n' >> ~/.env
@@ -1546,6 +1775,13 @@ configure() {
   _configure_vlc
   _install_obs_shaderfilter
   _configure_obs
+
+  _write_env_secrets
+  _configure_mcp_tg
+  _configure_sketch
+  _configure_anki
+  _install_1mcp
+  _configure_1mcp
 
   # Close any preferences so settings are not overwritten.
   osascript -e 'tell application "System Preferences" to quit'

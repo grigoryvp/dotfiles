@@ -20,6 +20,12 @@ Links skills from git repositories in `~/skills` into the agents' skill
 directories and updates skills with `git pull`. Specified in
 `specs/sm.spec.md`, split into plugins the same way as Git Manager.
 
+## MCP Gateway
+
+1mcp aggregates MCP servers behind OAuth for all agents. Configured by
+`configure_macos.sh` from `1mcp/` according to `specs/1mcp.spec.md`;
+`1mcp/app_bridge.py` starts and stops desktop apps that serve MCP.
+
 ## iTerm Status Bar
 
 Provides a single "status bar" which is displayed via hammerspoon icons. Used

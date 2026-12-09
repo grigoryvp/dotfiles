@@ -137,8 +137,6 @@ security find-generic-password -s 1mcp-admin -a admin -w
 
 ```sh
 # Direct connections from before the gateway
-claude mcp remove sketch
-claude mcp remove mcp-tg
 claude mcp add --transport http --scope user 1mcp http://127.0.0.1:3050/mcp
 claude mcp login 1mcp
 codex mcp add 1mcp --url http://127.0.0.1:3050/mcp

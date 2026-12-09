@@ -138,12 +138,12 @@ security find-generic-password -s 1mcp-admin -a admin -w
 ```sh
 # Direct connections from before the gateway
 claude mcp add --transport http --scope user 1mcp http://127.0.0.1:3050/mcp
+security find-generic-password -s 1mcp-admin -a admin -w | pbcopy
 claude mcp login 1mcp
 codex mcp add 1mcp --url http://127.0.0.1:3050/mcp
 codex mcp login 1mcp
-# agy has no MCP OAuth: stdio proxy with a token for the local gateway
-1mcp auth login --context local
-agy mcp add 1mcp -- ~/.local/bin/1mcp proxy --context local
+# Sign in with "/mcp" inside agy
+agy mcp add 1mcp http://127.0.0.1:3050/mcp
 ```
 
 ## Todo

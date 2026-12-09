@@ -155,6 +155,8 @@ gh
 glab
 yq
 glow
+protobuf
+protoc-gen-go
 lexfrei/tap/mcp-tg
 EOF
   _brew_install "$@"

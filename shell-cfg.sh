@@ -500,11 +500,6 @@ pptx-to-pdf() {
   soffice --headless --convert-to pdf --outdir "$(dirname "$1")" "$1"
 }
 
-# For tools installed via "go get" to be on path
-if which go >/dev/null 2>&1; then
-  start_path_with $(go env GOPATH)/bin
-fi
-
 # Load opam, if installed
 if [ -d $HOME/.opam ]; then
   eval "$(opam env)"
@@ -513,6 +508,12 @@ fi
 # Activate mise, if installed
 if which mise >/dev/null 2>&1; then
   eval "$(mise activate zsh)"
+fi
+
+# For tools installed via "go install" to be on path. After mise activation,
+# so GOPATH comes from the mise-managed go.
+if which go >/dev/null 2>&1; then
+  start_path_with $(go env GOPATH)/bin
 fi
 
 # Activate fzf, if installed

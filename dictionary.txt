@@ -220,6 +220,7 @@ blockable
 Bloodletter
 BMS
 bonechill
+Bonvoy
 bookclub
 bootable
 bootstrapper
@@ -483,6 +484,7 @@ Dramatiq
 Dreame
 Dreamquest
 DRF
+DRH
 Drox
 DS
 DSA
@@ -689,6 +691,7 @@ googlecode
 googleworkspace
 GOPATH
 Goroutines
+GPD
 gpetrov
 gping
 GPMI
@@ -766,6 +769,7 @@ Highgate
 highload
 Hinecora
 Hinekora
+Hipp
 hiveblood
 hivebrain
 HKLM
@@ -1120,6 +1124,7 @@ microcontrollers
 Microk8s
 microspeak
 midtones
+mihon
 mikefarah
 mimestream
 mimetypes
@@ -1429,6 +1434,7 @@ pyboek
 pybook
 pyc
 pycache
+pycairo
 pycodestyle
 pydantic
 pyenv
@@ -2527,6 +2533,7 @@ zx
 нейросетей
 нейросетям
 нейросетями
+нейротекстов
 Некастодиальный
 неконсистентные
 неоптимальна
@@ -2820,6 +2827,7 @@ zx
 хендл
 хендшейк
 Хидо
+Хипп
 Хоара
 Хопкинса
 хостеров

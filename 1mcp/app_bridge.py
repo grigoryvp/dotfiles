@@ -3,8 +3,13 @@
 
 1mcp starts every backend when it starts, so initialize and list results are
 served from a cache and the app is launched only by the first call that
-needs it. After an idle time the app is quit, but only if the bridge
+needs it. After an idle time the app is quit, but only if a bridge
 launched it and the user has not brought it to front since.
+
+For clients that support roots or elicitation 1mcp runs each call in a
+separate short-lived backend process, so app ownership and activity are
+kept in a file shared by all bridge processes of the app, and only the
+idle check quits the app, not a bridge exit.
 """
 
 import argparse
@@ -12,7 +17,6 @@ import contextlib
 import json
 import os
 import re
-import signal
 import subprocess
 import sys
 import threading
@@ -22,7 +26,6 @@ import urllib.request
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from types import FrameType
 from typing import Any
 
 Message = dict[str, Any]
@@ -69,6 +72,21 @@ function run(argv) {
 
 def log(text: str) -> None:
     print(f"app_bridge: {text}", file=sys.stderr, flush=True)
+
+
+def load_json(path: Path) -> Message:
+    try:
+        return dict(json.loads(path.read_text()))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_json(path: Path, data: Message) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Bridge processes of one app write the same files
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(data, indent=2))
+    tmp.replace(path)
 
 
 def read_env_file(name: str) -> str | None:
@@ -179,27 +197,21 @@ class Bridge:
         self.upstream = Upstream(args.url, token)
         self.idle_sec: float = args.idle_sec
         self.start_timeout_sec: float = args.start_timeout_sec
-        self.cache_path = Path.home() / ".cache" / "1mcp" / f"{args.app}.json"
-        self.cache = self._load_cache()
+        cache_dir = Path.home() / ".cache" / "1mcp"
+        self.cache_path = cache_dir / f"{args.app}.json"
+        self.cache = load_json(self.cache_path)
+        # Keys: "launched" by a bridge, "launched_at" and last "activity"
+        self.state_path = cache_dir / f"{args.app}.state.json"
         self.connected = False
-        self.launched_by_us = False
-        self.launched_at = 0.0
-        self.last_activity = time.monotonic()
         self.in_flight = 0
         self.lock = threading.RLock()
         self.out_lock = threading.Lock()
 
-    def _load_cache(self) -> Message:
-        try:
-            return dict(json.loads(self.cache_path.read_text()))
-        except (OSError, ValueError):
-            return {}
+    def _update_state(self, **values: Any) -> None:
+        save_json(self.state_path, load_json(self.state_path) | values)
 
     def _save_cache(self) -> None:
-        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.cache_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.cache, indent=2))
-        tmp.replace(self.cache_path)
+        save_json(self.cache_path, self.cache)
 
     def send(self, msg: Message) -> None:
         with self.out_lock:
@@ -243,12 +255,13 @@ class Bridge:
     def _activity(self) -> Iterator[None]:
         with self.lock:
             self.in_flight += 1
+            self._update_state(activity=time.time())
         try:
             yield
         finally:
             with self.lock:
                 self.in_flight -= 1
-                self.last_activity = time.monotonic()
+                self._update_state(activity=time.time())
 
     def call_app(self, msg: Message | None) -> Message | None:
         """Forwards msg to the app, launching it first if needed."""
@@ -282,8 +295,7 @@ class Bridge:
             if self.app.running_asn() is None:
                 log(f"launching {self.app.bundle_id}")
                 self.app.launch()
-                self.launched_by_us = True
-                self.launched_at = time.monotonic()
+                self._update_state(launched=True, launched_at=time.time())
             self._initialize()
             self.connected = True
             self._refresh_lists()
@@ -357,32 +369,28 @@ class Bridge:
                 self._watch_step()
 
     def _watch_step(self) -> None:
+        now = time.time()
+        state = load_json(self.state_path)
+        launched = bool(state.get("launched"))
         if self.app.running_asn() is None:
             self.connected = False
-            self.launched_by_us = False
+            if launched:
+                self._update_state(launched=False)
             return
-        since_launch = time.monotonic() - self.launched_at
-        if (
-            self.launched_by_us
-            and since_launch > LAUNCH_GRACE_SEC
-            and self.app.is_front()
-        ):
+        if self.in_flight:
+            self._update_state(activity=now)
+            return
+        since_launch = now - state.get("launched_at", 0)
+        if launched and since_launch > LAUNCH_GRACE_SEC and self.app.is_front():
             log("the user switched to the app, it is theirs now")
-            self.launched_by_us = False
-        idle = time.monotonic() - self.last_activity
-        if self.connected and not self.in_flight and idle > self.idle_sec:
+            self._update_state(launched=False)
+            launched = False
+        if now - state.get("activity", 0) > self.idle_sec:
             self.connected = False
-            if self.launched_by_us:
+            if launched:
                 log(f"idle, quitting {self.app.bundle_id}")
                 self.app.quit()
-                self.launched_by_us = False
-
-    def shutdown(self) -> None:
-        with self.lock:
-            if self.launched_by_us:
-                log(f"exiting, quitting {self.app.bundle_id}")
-                self.app.quit()
-                self.launched_by_us = False
+                self._update_state(launched=False)
 
 
 def main() -> None:
@@ -393,11 +401,6 @@ def main() -> None:
     parser.add_argument("--idle-sec", type=float, default=600)
     parser.add_argument("--start-timeout-sec", type=float, default=90)
     bridge = Bridge(parser.parse_args())
-
-    def on_term(signum: int, frame: FrameType | None) -> None:
-        raise SystemExit(0)
-
-    signal.signal(signal.SIGTERM, on_term)
     threading.Thread(target=bridge.watch, daemon=True).start()
     pool = ThreadPoolExecutor()
     try:
@@ -405,7 +408,6 @@ def main() -> None:
             if line.strip():
                 pool.submit(bridge.handle, json.loads(line))
     finally:
-        bridge.shutdown()
         pool.shutdown(wait=False, cancel_futures=True)
         # Without a client nobody waits for the calls still in progress
         os._exit(0)

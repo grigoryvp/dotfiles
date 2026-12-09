@@ -3,7 +3,8 @@
     "telegram": {
       "command": "mcp-tg.sh",
       "tags": ["telegram"],
-      "restartOnExit": true
+      "restartOnExit": true,
+      "requestTimeout": 300000
     },
     "sketch": {
       "command": "app_bridge.py",

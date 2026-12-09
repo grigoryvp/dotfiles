@@ -13,6 +13,11 @@ authentication listens on the laptop on its own behalf.
   keychain (`1mcp-admin`).
 * mcp-tg runs over stdio. Pinned 1mcp 0.40.4 has no Backend Sleep yet, so
   it stays up while 1mcp runs.
+* 1mcp talks to mcp-tg on the 2026-07-28 protocol and drops the keepalive
+  pings mcp-tg sends every 30 seconds, after which mcp-tg exits.
+  `answer_pings.py` answers them instead. The legacy protocol would allow
+  the pings, but then 1mcp runs a separate mcp-tg per Claude Code call, and
+  Telegram revokes a session used from two processes at once.
 * Sketch and Anki serve MCP over HTTP from inside the app. `app_bridge.py`
   is a stdio server in front of them:
   * 1mcp starts all backends on its own start, so `initialize` and list
@@ -21,5 +26,10 @@ authentication listens on the laptop on its own behalf.
   * An app running before the bridge needed it belongs to the user and is
     never quit. An app launched by the bridge is quit after 10 minutes
     without calls, unless the user brought it to front since.
+  * For clients with roots or elicitation (Claude Code) 1mcp runs each call
+    in a separate short-lived backend process. Ownership and last activity
+    are therefore shared in `~/.cache/1mcp/<bundle id>.state.json`, and the
+    app is quit only by the idle check of the long-lived bridge, never on a
+    bridge exit.
 * Sketch has no MCP authentication; AnkiConnect is removed since it has
   none either, and AnkiMCP requires the bearer key.

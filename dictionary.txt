@@ -757,6 +757,7 @@ Heraldric
 herdr
 heredocs
 Heretech
+herokuapp
 Hestra
 Heterochromia
 Hetrix
@@ -1020,6 +1021,7 @@ Litestar
 litestream
 litteralis
 livejournal
+livereload
 Lizardscale
 LLM
 llmster
@@ -1181,6 +1183,7 @@ multibyte
 MULTIPROC
 multishot
 multistrike
+munin
 MVC
 MVCC
 mvn
@@ -1233,6 +1236,7 @@ NEWUTS
 nextjs
 nftables
 Ngakanu
+ngrok
 NGW
 NIAH
 nic
@@ -1559,6 +1563,7 @@ Rossum
 roundoff
 rowconfigure
 RPA
+rrdtool
 RSC
 rsdn
 RSGI
@@ -1808,6 +1813,7 @@ sysctlbyname
 systemsetup
 SZ
 T͓
+tachimanga
 tailcat
 taildrive
 taildrop
@@ -2872,4 +2878,3 @@ zx
 этушки
 ЭЦП
 юнит
-tachimanga

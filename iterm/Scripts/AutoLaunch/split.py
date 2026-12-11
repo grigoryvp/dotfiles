@@ -85,17 +85,42 @@ async def main(connection):
             return None
         return session
 
+    # The profile's "reuse previous session's directory" is ignored for
+    # splits made through the API, so pass the directory explicitly.
+    async def same_directory(
+        session: iterm2.Session,
+    ) -> iterm2.LocalWriteOnlyProfile | None:
+        path = await session.async_get_variable("path")
+        if not path:
+            return None
+        profile = iterm2.LocalWriteOnlyProfile()
+        profile.set_initial_directory_mode(
+            iterm2.InitialWorkingDirectory.INITIAL_WORKING_DIRECTORY_CUSTOM
+        )
+        profile.set_custom_directory(path)
+        return profile
+
     # Bound to shift-cmd-d by settings.py.
     @iterm2.RPC
     async def custom_horizontal_split(session_id=iterm2.Reference("id")):
         if session := find_session(session_id):
-            await split_with_bottom_pane(session.tab.window, session.tab, session)
+            await split_with_bottom_pane(
+                session.tab.window,
+                session.tab,
+                session,
+                profile_customizations=await same_directory(session),
+            )
 
     # Bound to cmd-d by settings.py.
     @iterm2.RPC
     async def custom_vertical_split(session_id=iterm2.Reference("id")):
         if session := find_session(session_id):
-            await split_with_right_pane(session.tab.window, session.tab, session)
+            await split_with_right_pane(
+                session.tab.window,
+                session.tab,
+                session,
+                profile_customizations=await same_directory(session),
+            )
 
     await custom_horizontal_split.async_register(connection)
     await custom_vertical_split.async_register(connection)

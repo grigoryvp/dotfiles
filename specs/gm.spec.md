@@ -323,19 +323,23 @@ below). Dismissing either chooser or a failure does nothing.
   tabs match, the first one is reused and the rest are left alone; `gm rm`
   closes them all. iTerm restores tabs after a restart without user
   variables, so if no tab matches, `gm go` and `gm rm` fall back to the
-  first tab without `user.worktree` whose title contains the branch markup
-  `<u>branch</u>` and one of whose sessions has `path` equal to the
-  worktree. `gm rm` looks for tabs before removal, while shells still
+  first tab without `user.worktree` whose title equals the one GM sets and
+  one of whose sessions has `path` equal to the worktree. `gm rm` looks for tabs before removal, while shells still
   report the directory.
   Opening (done): a new tab in the current window, or a new window if there
   is none, with the profile's initial directory overridden to the worktree.
-  `Tab.async_set_title()` sets the title `<b>repo</b> <u>branch</u>`, which
-  relies on "HTML titles" enabled by `settings.py`; the names are
-  HTML-escaped. A detached worktree shows the branch part of its directory
-  name. A one-line `.metadata.tab` in the worktree's `catalog-info.yaml`
-  replaces the repo part; it is parsed by hand like the CLI configs (see
-  **Fetch**). The title is an interpolated string; repo and branch names
-  can't contain `\`, and in `.metadata.tab` it is doubled. Then the window
+  `Tab.async_set_title()` sets the title to the repo name, which relies on
+  "HTML titles" enabled by `settings.py`; the name is HTML-escaped. The
+  branch goes to the tab variable `user.branch`, which rich tabs (enabled
+  by `settings.py`) show under the title: they take the subtitle format
+  from the window's profile, not from per-session customizations, so
+  `settings.py` sets the default profile's subtitle to
+  `\(tab.user.branch)`. A detached worktree shows the branch part of its
+  directory name. A one-line `.metadata.tab` in the
+  worktree's `catalog-info.yaml` replaces the repo name; it is parsed by
+  hand like the CLI configs (see **Fetch**). The title is an interpolated
+  string; repo names can't contain `\`, and in `.metadata.tab` it is
+  doubled. Then the window
   and iTerm are activated with `ignoring_other_apps`, since Wox or
   Hammerspoon is frontmost at that point.
   Splits (done): every tab GM opens, for `gm new` and `gm go` alike, gets

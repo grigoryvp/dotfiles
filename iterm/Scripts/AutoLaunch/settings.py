@@ -83,6 +83,10 @@ PROFILE_KEYS = {
         {"id": "builtin.subtitle", "size": "small"},
         {"id": "builtin.job", "size": "small"},
     ],
+    # Rich tabs take the subtitle format from the window's profile, ignoring
+    # per-session customizations, and evaluate it in each tab's current
+    # session. gm.py sets the variable on the tabs it opens.
+    "Subtitle": "\\(tab.user.branch)",
 }
 
 # RPCs served by split.py. iTerm's own cmd-d and shift-cmd-d split 50/50.

@@ -520,20 +520,18 @@ async def create_worktree(repo: Path, branch: str, cli: str | None) -> Path | No
     return worktree.resolve()
 
 
-def title_branch(repo: str, branch: str | None, worktree: Path) -> str:
+def tab_branch(repo: str, branch: str | None, worktree: Path) -> str:
     # A detached worktree's directory still names the branch it was made for.
-    branch = branch or worktree.name.removeprefix(f"{repo}--")
-    return f"<u>{html.escape(branch, quote=False)}</u>"
+    return branch or worktree.name.removeprefix(f"{repo}--")
 
 
 # Needs "HTML titles", enabled by settings.py.
-def tab_title(repo: str, branch: str | None, worktree: Path) -> str:
+def tab_title(repo: str, worktree: Path) -> str:
     metadata = yaml_section(read_lines(worktree / CATALOG_INFO), "metadata")
     name = html.escape(yaml_value(metadata, "tab") or repo, quote=False)
     # The title is an interpolated string, where a backslash starts
-    # interpolation; repo and branch names can't contain it.
-    name = name.replace("\\", "\\\\")
-    return f"<b>{name}</b> {title_branch(repo, branch, worktree)}"
+    # interpolation; repo names can't contain it, `.metadata.tab` can.
+    return name.replace("\\", "\\\\")
 
 
 # Returns why the worktree's branch isn't in the remote default one, or None.
@@ -624,16 +622,14 @@ async def main(connection):
 
     # iTerm restores tabs after a restart without `user.worktree`, but with
     # their title and directory.
-    async def find_restored_tab(
-        worktree: Path, repo: str, branch: str | None
-    ) -> iterm2.Tab | None:
-        markup = title_branch(repo, branch, worktree)
+    async def find_restored_tab(worktree: Path, repo: str) -> iterm2.Tab | None:
+        wanted = tab_title(repo, worktree)
         for window in app.windows:
             for tab in window.tabs:
                 if await tab.async_get_variable("user.worktree") is not None:
                     continue
                 title = await tab.async_get_variable("titleOverride") or ""
-                if markup not in title:
+                if title != wanted:
                     continue
                 for session in tab.sessions:
                     if await session.async_get_variable("path") == str(worktree):
@@ -643,7 +639,7 @@ async def main(connection):
     # Returns the top left session and the top right one; the splits are
     # shift-cmd-d and then cmd-d of the top session.
     async def create_tab(
-        worktree: Path, title: str
+        worktree: Path, repo: str, branch: str | None
     ) -> tuple[iterm2.Session, iterm2.Session] | None:
         profile = iterm2.LocalWriteOnlyProfile()
         profile.set_initial_directory_mode(
@@ -667,19 +663,23 @@ async def main(connection):
         right = await split_with_right_pane(
             window, tab, session, profile_customizations=profile
         )
-        await tab.async_set_title(title)
+        await tab.async_set_title(tab_title(repo, worktree))
         # A tab variable rather than a session one, so splits share it.
         await tab.async_set_variable("user.worktree", str(worktree))
+        # Shown as the tab subtitle; see "Subtitle" in settings.py.
+        await tab.async_set_variable("user.branch", tab_branch(repo, branch, worktree))
         return session, right
 
     # GM never types into a tab it didn't just create: something may be
     # running there.
-    async def open_tab(worktree: Path, title: str, command: str | None):
+    async def open_tab(
+        worktree: Path, repo: str, branch: str | None, command: str | None
+    ):
         tabs = await find_tabs(worktree)
         if tabs:
             await tabs[0].async_activate()
         else:
-            sessions = await create_tab(worktree, title)
+            sessions = await create_tab(worktree, repo, branch)
             if sessions is None:
                 report(f"failed to open a tab for {worktree}")
                 return
@@ -709,15 +709,14 @@ async def main(connection):
         # without a fetch, and its dependencies are presumably installed.
         worktree = await find_worktree(repo, branch)
         if worktree is not None:
-            await open_tab(worktree, tab_title(repo.name, branch, worktree), None)
+            await open_tab(worktree, repo.name, branch, None)
         else:
             worktree = await create_worktree(repo, branch, cli)
             if worktree is None:
                 return
             if prepare is not None:
                 prepare(worktree)
-            title = tab_title(repo.name, branch, worktree)
-            await open_tab(worktree, title, install_command(worktree))
+            await open_tab(worktree, repo.name, branch, install_command(worktree))
         await finish_command()
 
     async def create_project(name: str):
@@ -800,7 +799,7 @@ async def main(connection):
         # Before removal, while shells still report the directory as theirs.
         tabs = await find_tabs(worktree)
         if not tabs:
-            restored = await find_restored_tab(worktree, clone.name, branch)
+            restored = await find_restored_tab(worktree, clone.name)
             tabs = [restored] if restored else []
         args = ["--force"] if force else []
         git = ["git", "-C", str(clone), "worktree", "remove", *args, str(worktree)]
@@ -859,12 +858,12 @@ async def main(connection):
         clone, branch = found
         restored = None
         if not await find_tabs(worktree):
-            restored = await find_restored_tab(worktree, clone.name, branch)
+            restored = await find_restored_tab(worktree, clone.name)
         if restored is not None:
             await restored.async_activate()
             await app.async_activate(ignoring_other_apps=True)
         else:
-            await open_tab(worktree, tab_title(clone.name, branch, worktree), None)
+            await open_tab(worktree, clone.name, branch, None)
         await finish_command()
 
     # Called by hammerspoon/gm.lua with the path of the picked worktree.
@@ -880,8 +879,7 @@ async def main(connection):
             if await find_tabs(path):
                 continue
             repo = Path(worktree["project"]).name
-            title = tab_title(repo, worktree.get("branch"), path)
-            if await create_tab(path, title) is None:
+            if await create_tab(path, repo, worktree.get("branch")) is None:
                 report(f"failed to open a tab for {path}")
                 continue
             opened += 1

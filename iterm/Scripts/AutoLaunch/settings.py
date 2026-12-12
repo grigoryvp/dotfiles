@@ -1,8 +1,7 @@
 import json
 
 import iterm2
-
-Key = iterm2.PreferenceKey
+from iterm2 import PreferenceKey as Key
 
 GLOBAL_PREFS: dict[Key | str, object] = {
     Key.PROMPT_ON_QUIT: False,
@@ -77,6 +76,13 @@ PROFILE_KEYS = {
     "Cursor Blink Fade Out Duration": 0.2,
     "Cursor Blink Fade In Curve": 2,  # Ease out
     "Cursor Blink Fade Out Curve": 1,  # Ease in
+    "Show Rich Tab Content": True,
+    # The default layout minus "builtin.directory".
+    "Tab Content Layout": [
+        {"id": "builtin.title", "size": "regular"},
+        {"id": "builtin.subtitle", "size": "small"},
+        {"id": "builtin.job", "size": "small"},
+    ],
 }
 
 # RPCs served by split.py. iTerm's own cmd-d and shift-cmd-d split 50/50.

@@ -150,6 +150,7 @@ asyncpg
 asyncpreemptoff
 atexit
 Atoi
+attrgetter
 ATX
 Atziri
 auditd
@@ -862,6 +863,7 @@ isinstance
 Isla
 isnan
 issubclass
+itemgetter
 iterm
 itertools
 itsdangerous
@@ -1016,6 +1018,7 @@ Linearization
 linearmouse
 LINQ
 Liquibase
+liskov
 listtimezones
 Litestar
 litestream

@@ -45,6 +45,10 @@ FOREGROUND = iterm2.Color(0xE6, 0xAC, 0x73)
 # Default color text in bold, like markdown bold in Claude Code. FOREGROUND
 # with HSL lightness raised to 85%, as Solarized makes bold lighter.
 BOLD = iterm2.Color(0xF3, 0xD9, 0xBE)
+# "link" and "comment" of the color-theme repo's VSCode theme, for the rich
+# tab branch (a git ref) and job lines.
+LINK = iterm2.Color(0x66, 0xB2, 0xFF)
+COMMENT = iterm2.Color(0x6B, 0x82, 0x99)
 # PostScript name of "JetBrainsMono Nerd Font Mono", as iTerm2 stores it.
 FONT = "JetBrainsMonoNFM-Regular 15"
 INITIAL_DIRECTORY = iterm2.InitialWorkingDirectory.INITIAL_WORKING_DIRECTORY_RECYCLE
@@ -87,6 +91,15 @@ PROFILE_KEYS = {
     # per-session customizations, and evaluate it in each tab's current
     # session. gm.py sets the variable on the tabs it opens.
     "Subtitle": "\\(tab.user.branch)",
+    # Without a color, Minimal draws lines in the text color at 50% alpha in
+    # unselected tabs and secondary lines at 70% of that, which is barely
+    # legible. Explicit colors aren't dimmed; the background marks the
+    # selected tab. The job line keeps its status in the program's color.
+    "Tab Content Lines": {
+        "builtin.title": {"color": FOREGROUND.get_dict()},
+        "builtin.subtitle": {"color": LINK.get_dict()},
+        "builtin.job": {"color": COMMENT.get_dict()},
+    },
 }
 
 # RPCs served by split.py. iTerm's own cmd-d and shift-cmd-d split 50/50.

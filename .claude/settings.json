@@ -159,5 +159,6 @@
   "voiceEnabled": true,
   "messageIdleNotifThresholdMs": 5000,
   "diffSidebarOpen": false,
-  "showStatusInTerminalTab": false
+  "showStatusInTerminalTab": false,
+  "wheelScrollAccelerationEnabled": false
 }

@@ -398,7 +398,7 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
+                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,
@@ -432,7 +432,7 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
+                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,
@@ -466,7 +466,7 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "1D8700D5-8FE6-4515-BA27-8A2956E1490E"
+                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,
@@ -3300,7 +3300,7 @@
     "saved_projectors": [],
     "preview_locked": false,
     "scaling_enabled": false,
-    "scaling_level": -2,
+    "scaling_level": -14,
     "scaling_off_x": 0.0,
     "scaling_off_y": 0.0,
     "virtual-camera": {

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-keybindings.json",
+  "bindings": [{
+    "context": "Scroll",
+    "bindings": {
+      "ctrl+e": "scroll:lineDown",
+      "ctrl+y": "scroll:lineUp"
+    }
+  }]
+}

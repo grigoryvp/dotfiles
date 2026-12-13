@@ -8,22 +8,22 @@
 #   '{"hook_event_name":"debug","tool_input":{"command":$cmd}}' \
 # | uv run ~/dotfiles/.claude/hooks/bash.py
 
-import os
-import sys
-import json
 import builtins
 import fnmatch
+import json
+import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from textwrap import dedent
+from types import EllipsisType
 
 import tree_sitter_bash as tsbash
 from tree_sitter import Language, Parser
 
 
 class NotAllowed:
-
     def __init__(self, reason):
         self._reason = reason
 
@@ -35,30 +35,29 @@ class NotAllowed:
 
     @staticmethod
     def find(decisions):
-        return next(iter(
-            [v for v in decisions if isinstance(v, NotAllowed)]), None)
+        return next(iter([v for v in decisions if isinstance(v, NotAllowed)]), None)
 
 
 class AskPermission:
-
     def __init__(self, reason, state):
         self._reason = reason
         self._state = state
 
     def __str__(self):
-        return dedent(f"""
+        return dedent(
+            f"""
           Ask permission:
             cmd: {self._reason}
             cwd: {self._state.cwd}
-        """.strip("\n"))
+        """.strip("\n")
+        )
 
     def __bool__(self):
         return False
 
     @staticmethod
     def find(decisions):
-        return next(iter(
-            [v for v in decisions if isinstance(v, AskPermission)]), None)
+        return next(iter([v for v in decisions if isinstance(v, AskPermission)]), None)
 
 
 class AskAlways(AskPermission):
@@ -67,11 +66,14 @@ class AskAlways(AskPermission):
 
     @staticmethod
     def find(decisions):
-        return next(iter(
-            [v for v in decisions if isinstance(v, AskAlways)]), None)
+        return next(iter([v for v in decisions if isinstance(v, AskAlways)]), None)
 
+
+# True allows, None (an empty command) decides nothing
+Decision = bool | None | NotAllowed | AskPermission
 
 SENSITIVE_DIRS = [".ssh"]
+TMP = Path("/tmp").resolve()
 
 
 WORD_SEPARATORS = re.compile(r"[\s/'\"=:;|&()<>`]+")
@@ -86,8 +88,11 @@ def mentions_sensitive_dir(source: str) -> bool:
     # Quoted globs, like ".*" of a grep regex, don't expand. A wildcard can't
     # match a leading dot.
     for word in WORD_SEPARATORS.split(QUOTED.sub(" ", source)):
-        if (word.startswith(".") and any(c in word for c in "*?[")
-                and any(fnmatch.fnmatchcase(n, word) for n in SENSITIVE_DIRS)):
+        if (
+            word.startswith(".")
+            and any(c in word for c in "*?[")
+            and any(fnmatch.fnmatchcase(n, word) for n in SENSITIVE_DIRS)
+        ):
             return True
     return False
 
@@ -95,19 +100,42 @@ def mentions_sensitive_dir(source: str) -> bool:
 INTERPRETER = re.compile(r"python[\d.]*|sh|bash|zsh|dash|node|ruby|perl|osascript")
 # Options of "uv run" followed by a separate value, to find the program
 UV_RUN_VALUE_OPTIONS = {
-    "--with", "--with-editable", "--with-requirements", "-p", "--python",
-    "--project", "--directory", "--package", "--extra", "--group",
-    "--only-group", "--no-group", "--env-file", "--index", "--index-url",
-    "--extra-index-url", "--default-index", "-f", "--find-links",
-    "--config-file", "--cache-dir", "--from",
+    "--with",
+    "--with-editable",
+    "--with-requirements",
+    "-p",
+    "--python",
+    "--project",
+    "--directory",
+    "--package",
+    "--extra",
+    "--group",
+    "--only-group",
+    "--no-group",
+    "--env-file",
+    "--index",
+    "--index-url",
+    "--extra-index-url",
+    "--default-index",
+    "-f",
+    "--find-links",
+    "--config-file",
+    "--cache-dir",
+    "--from",
 }
 FIND_ACTIONS = {
-    "-exec", "-execdir", "-ok", "-okdir", "-delete",
-    "-fprint", "-fprint0", "-fprintf", "-fls",
+    "-exec",
+    "-execdir",
+    "-ok",
+    "-okdir",
+    "-delete",
+    "-fprint",
+    "-fprint0",
+    "-fprintf",
+    "-fls",
 }
 # system(), pipes to and from commands, output redirection
-AWK_DANGER = re.compile(
-    r"\bsystem\s*\(|(?<!\|)\|(?!\|)|\bprintf?\b[^;{}]*>")
+AWK_DANGER = re.compile(r"\bsystem\s*\(|(?<!\|)\|(?!\|)|\bprintf?\b[^;{}]*>")
 # "w file" command or s///w flag, GNU "e" command or s///e flag
 SED_DANGER = re.compile(r"(?:^|[;{}\n\d$/!])[gpIiMm0-9]*\s*[wWe](?:\s|$)")
 
@@ -125,7 +153,7 @@ def uv_danger(args: list[str]) -> str | None:
         return "uv with an interpreter"
     if "run" not in args:
         return None
-    rest = args[args.index("run") + 1:]
+    rest = args[args.index("run") + 1 :]
     while rest and rest[0].startswith("-"):
         opt = rest.pop(0)
         if opt in ("-m", "--module", "-s", "--script"):
@@ -147,8 +175,7 @@ def git_subcommand_danger(sub: str, args: list[str]) -> str | None:
     if sub == "grep":
         for arg in args:
             # "-O" runs its value as a pager over the matched files
-            if (re.match(r"-[a-zA-Z]*O", arg)
-                    or arg.startswith("--open-files-in-pager")):
+            if re.match(r"-[a-zA-Z]*O", arg) or arg.startswith("--open-files-in-pager"):
                 return f"git grep {arg}"
     return None
 
@@ -179,7 +206,13 @@ def glab_hosts() -> set[str]:
 
 
 GLAB_API_VALUE_OPTIONS = {
-    "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input",
+    "-X",
+    "--method",
+    "-f",
+    "--raw-field",
+    "-F",
+    "--field",
+    "--input",
     "--hostname",
 }
 
@@ -220,21 +253,24 @@ def dangerous_args(cmd: str, args: list[str]) -> str | None:
     if cmd == "uv":
         return uv_danger(args)
     if cmd == "find" and (found := FIND_ACTIONS.intersection(args)):
-        return f"find {" ".join(sorted(found))}"
+        return f"find {' '.join(sorted(found))}"
     if cmd == "awk":
         for arg in args:
             if arg in ("-f", "--file") or AWK_DANGER.search(unquote(arg)):
                 return f"awk {arg}"
     if cmd == "sed":
         for arg in args:
-            if (re.match(r"-[a-zA-Z]*[iIf]", arg)
-                    or arg.startswith(("--in-place", "--file"))
-                    or SED_DANGER.search(unquote(arg))):
+            if (
+                re.match(r"-[a-zA-Z]*[iIf]", arg)
+                or arg.startswith(("--in-place", "--file"))
+                or SED_DANGER.search(unquote(arg))
+            ):
                 return f"sed {arg}"
     if cmd == "sort":
         for arg in args:
-            if (re.match(r"-[a-zA-Z]*o", arg)
-                    or arg.startswith(("--output", "--compress-program"))):
+            if re.match(r"-[a-zA-Z]*o", arg) or arg.startswith(
+                ("--output", "--compress-program")
+            ):
                 return f"sort {arg}"
     return None
 
@@ -242,6 +278,17 @@ def dangerous_args(cmd: str, args: list[str]) -> str | None:
 @dataclass
 class State:
     cwd: str | None = None
+
+
+def in_cwd(arg: str, state: State) -> Path:
+    path = Path(arg)
+    return path if path.is_absolute() else Path(state.cwd or ".") / path
+
+
+def is_literal_tmp(path: Path) -> bool:
+    # "$" and "`" expand to an arbitrary path
+    text = str(path)
+    return "$" not in text and "`" not in text and path.resolve().is_relative_to(TMP)
 
 
 def json_from_stdin():
@@ -263,7 +310,7 @@ def is_git_command_allowed(args: list[str], state: State):
     args = args[:]
     OPTIONS = ["-C"]
     FLAGS = ["--no-pager"]
-    ALLOWED = {
+    ALLOWED: dict[str, list[EllipsisType | str | None]] = {
         "bisect": [...],
         "diff": [...],
         "grep": [...],
@@ -308,7 +355,8 @@ def is_git_command_allowed(args: list[str], state: State):
                             assert False, "Unexpected"
             return AskPermission(" ".join(["git", arg, *args]), state)
     except IndexError:
-        return NotAllowed(f"Incorrect git args: {" ".join(src_args)}")
+        return NotAllowed(f"Incorrect git args: {' '.join(src_args)}")
+
 
 def is_command_allowed(sequence: list[str], state: State):
     ALLOWED = [
@@ -361,10 +409,10 @@ def is_command_allowed(sequence: list[str], state: State):
         return NotAllowed(f"{cmd} without args")
 
     if cmd == "cd":
-        if args[0] in ("\"$(mktemp -d)\"", "$(mktemp -d)"):
+        if args[0] in ('"$(mktemp -d)"', "$(mktemp -d)"):
             state.cwd = "/tmp/__mktemp__"
             return True
-        if (args[0].startswith("$")):
+        if args[0].startswith("$"):
             return AskPermission(f"cd {args[0]}", state)
         # Save to validate commands like 'rm' in the future
         path = Path(args[0])
@@ -387,23 +435,13 @@ def is_command_allowed(sequence: list[str], state: State):
                 return AskPermission(f"rm {args[0]}", state)
             break
         for arg in args:
-            path = Path(arg)
-            if not path.is_absolute():
-                path = Path(state.cwd or ".") / path
-            if "$" not in str(path) and "`" not in str(path):
-                if path.resolve().is_relative_to(Path("/tmp").resolve()):
-                    continue
-            return AskPermission(f"rm {path}", state)
+            if not is_literal_tmp(path := in_cwd(arg, state)):
+                return AskPermission(f"rm {path}", state)
         return True
     if cmd == "mkdir":
         for arg in args:
-            path = Path(arg)
-            if not path.is_absolute():
-                path = Path(state.cwd or ".") / path
-            if "$" not in str(path) and "`" not in str(path):
-                if path.resolve().is_relative_to(Path("/tmp").resolve()):
-                    continue
-            return AskPermission(f"mkdir {path}", state)
+            if not is_literal_tmp(path := in_cwd(arg, state)):
+                return AskPermission(f"mkdir {path}", state)
         return True
     if cmd == "xargs":
         while len(args):
@@ -413,22 +451,8 @@ def is_command_allowed(sequence: list[str], state: State):
             else:
                 break
         return is_command_allowed(args, state)
-    if cmd == "sh":
-        if args.pop(0) == "-c" and len(args) == 1:
-            subcmd = args[0].strip("'")
-            source = subcmd.encode("utf-8")
-            tree = parser.parse(source)
-            state = State(cwd=state.cwd)
-            decisions = []
-            walk_ast(tree.root_node, source, state, decisions)
-            if all(decisions):
-                return True
-            else:
-                if (decision := NotAllowed.find(decisions)) is not None:
-                    return decision
-                if (decision := AskPermission.find(decisions)) is not None:
-                    return decision
-                assert False, "Unexpected"
+    if cmd == "sh" and args.pop(0) == "-c" and len(args) == 1:
+        return decide(args[0].strip("'"), State(cwd=state.cwd))
     if cmd == "npx":
         subcmd = args.pop(0)
         if subcmd == "prettier":
@@ -478,13 +502,10 @@ def is_command_allowed(sequence: list[str], state: State):
             if args[0].startswith("-"):
                 return AskPermission(f"unzip {args[0]}", state)
             break
-        cwd = Path(state.cwd or ".")
-        if "$" not in str(cwd) and "`" not in str(cwd):
-            if cwd.resolve().is_relative_to(Path("/tmp").resolve()):
-                return True
-    if cmd == "docker":
-        if args[:1] == ["info"]:
+        if is_literal_tmp(Path(state.cwd or ".")):
             return True
+    if cmd == "docker" and args[:1] == ["info"]:
+        return True
     if cmd == "uvx":
         if args[:1] == ["mypy"]:
             return True
@@ -492,30 +513,18 @@ def is_command_allowed(sequence: list[str], state: State):
             return True
         if args[:2] == ["ruff@latest", "check"]:
             return True
-    if cmd == "tee":
-        # TODO: refactor places like this into "safe input" / "safe output"
-        if len(args) > 0:
-            path = Path(args[0])
-            if not path.is_absolute():
-                path = Path(state.cwd or ".") / path
-            if "$" not in str(path) and "`" not in str(path):
-                if path.resolve().is_relative_to(Path("/tmp").resolve()):
-                    return True
+    # TODO: refactor places like this into "safe input" / "safe output"
+    if cmd == "tee" and args and is_literal_tmp(in_cwd(args[0], state)):
+        return True
     if cmd == "comm":
         for arg in args:
             if re.fullmatch(r"-\d+", arg):
                 continue
-            path = Path(arg)
-            if not path.is_absolute():
-                path = Path(state.cwd or ".") / path
-            if "$" not in str(path) and "`" not in str(path):
-                if path.resolve().is_relative_to(Path("/tmp").resolve()):
-                    continue
-            return AskPermission(f"comm {path}", state)
+            if not is_literal_tmp(path := in_cwd(arg, state)):
+                return AskPermission(f"comm {path}", state)
         return True
-    if cmd == "brew":
-        if args[:1] == ["list"]:
-            return True
+    if cmd == "brew" and args[:1] == ["list"]:
+        return True
 
     return AskPermission(" ".join(sequence), state)
 
@@ -545,71 +554,83 @@ def is_redirect_allowed(args: list[str], state: State):
         return True
     if target in ("/dev/null", "/dev/stdout", "/dev/stderr"):
         return True
-    path = Path(target or ".")
-    if "$" not in str(path) and "`" not in str(path):
-        if path.resolve().is_relative_to(Path("/tmp").resolve()):
-            return True
+    if is_literal_tmp(Path(target or ".")):
+        return True
 
     return AskPermission(command, state)
 
 
 def node_text(node, source) -> str:
-    return source[node.start_byte:node.end_byte].decode("utf-8")
+    return source[node.start_byte : node.end_byte].decode("utf-8")
 
 
-def walk_ast(node, source, state, decisions):
+def walk_ast(node, source: bytes, state: State, decisions: list[Decision]):
+    sequence = [node_text(v, source) for v in node.children]
     if node.type in ("command", "simple_command"):
         # first child is of type "command_name"
-        sequence = list(map(lambda v: node_text(v, source), node.children))
-        decision = is_command_allowed(sequence, state)
-        decisions.append(decision)
+        decisions.append(is_command_allowed(sequence, state))
     elif node.type == "file_redirect":
-        sequence = list(map(lambda v: node_text(v, source), node.children))
-        decision = is_redirect_allowed(sequence, state)
-        decisions.append(decision)
+        decisions.append(is_redirect_allowed(sequence, state))
     for child in node.children:
         walk_ast(child, source, state, decisions)
 
 
-request = json_from_stdin()
-if not request:
-    sys.exit(0)
-
 parser = Parser(Language(tsbash.language()))
-source = request["tool_input"]["command"].encode("utf-8")
-tree = parser.parse(source)
-state = State()
-decisions = []
-walk_ast(tree.root_node, source, state, decisions)
-if mentions_sensitive_dir(source.decode("utf-8")):
-    decisions.append(AskAlways("access to a sensitive dir", state))
-
-if all(decisions):
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": request["hook_event_name"],
-            "permissionDecision": "allow"
-        }
-    }))
-    sys.exit(0)
 
 
-if (decision := NotAllowed.find(decisions)) is not None:
-    sys.stderr.write(str(decision))
-    sys.exit(2)
+def decide(command: str, state: State | None = None) -> Decision:
+    """The strictest decision over all commands and redirects."""
+    state = state or State()
+    source = command.encode("utf-8")
+    decisions: list[Decision] = []
+    walk_ast(parser.parse(source).root_node, source, state, decisions)
+    if mentions_sensitive_dir(command):
+        decisions.append(AskAlways("access to a sensitive dir", state))
+    if all(decisions):
+        return True
+    # AskAlways before its base class AskPermission
+    for kind in (NotAllowed, AskAlways, AskPermission):
+        if (decision := kind.find(decisions)) is not None:
+            return decision
+    assert False, "Unexpected"
 
-if (decision := AskAlways.find(decisions)) is not None:
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": request["hook_event_name"],
-            "permissionDecision": "ask",
-            "permissionDecisionReason": str(decision),
-        }
-    }))
-    sys.exit(0)
 
-if (decision := AskPermission.find(decisions)) is not None:
-    sys.stderr.write(str(decision))
-    sys.exit(0)
+def main() -> None:
+    request = json_from_stdin()
+    if not request:
+        sys.exit(0)
 
-assert False, "Unexpected"
+    decision = decide(request["tool_input"]["command"])
+    event = request["hook_event_name"]
+    if decision is True:
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": event,
+                        "permissionDecision": "allow",
+                    }
+                }
+            )
+        )
+    elif isinstance(decision, NotAllowed):
+        sys.stderr.write(str(decision))
+        sys.exit(2)
+    elif isinstance(decision, AskAlways):
+        print(
+            json.dumps(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": event,
+                        "permissionDecision": "ask",
+                        "permissionDecisionReason": str(decision),
+                    }
+                }
+            )
+        )
+    else:
+        sys.stderr.write(str(decision))
+
+
+if __name__ == "__main__":
+    main()

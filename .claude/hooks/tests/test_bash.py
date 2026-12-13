@@ -1,0 +1,225 @@
+import json
+import subprocess
+import sys
+
+import bash
+import pytest
+
+
+def verdict(command: str) -> str:
+    """ "rules" leaves the call to Claude Code permission rules."""
+    match bash.decide(command):
+        case True:
+            return "allow"
+        case bash.NotAllowed():
+            return "deny"
+        case bash.AskAlways():
+            return "ask"
+        case bash.AskPermission():
+            return "rules"
+    raise AssertionError(command)
+
+
+ALLOW = [
+    "ls -la",
+    "cat ~/.zshrc",
+    "head -5 file",
+    "grep -rn 'foo.*bar' src",
+    "grep -rn '.*' .",
+    "timeout 10 ls",
+    "cd /tmp && ls",
+    "echo hi > /dev/null",
+    "echo hi > /tmp/out",
+    "rm -rf /tmp/foo",
+    "mkdir /tmp/foo",
+    "sh -c 'ls -la'",
+    # sed, awk, find, sort as readers
+    "sed -n '1,10p' file",
+    "sed 's/a/b/' file",
+    "sed -e 's/a/b/g' file",
+    "sed -E 's/(w)ord/\\1/' file",
+    "awk '{print $1}' file",
+    "awk '$1 > 5' file",
+    "awk 'a || b' file",
+    "find . -name '*.py'",
+    "sort -u file",
+    "sort -n -k2 file",
+    # uv
+    "uv run ruff check .",
+    "uv run pytest tests/test_x.py",
+    "uv sync",
+    "uv python list",
+    # git
+    "git status",
+    "git log --oneline",
+    "git -C dir status",
+    "git --no-pager diff",
+    "git grep -n foo",
+    "git bisect start",
+    "git bisect good",
+    "git bisect log",
+    "git fetch",
+    "git fetch origin",
+    # glab api reads
+    "glab api projects/1/merge_requests",
+    "glab api --method GET projects/1",
+    "glab api -X GET -F per_page=100 projects/1/jobs",
+    "glab api --hostname gitlab.example.org projects/1",
+    "glab api --hostname=gitlab.com projects/1",
+    "glab mr view 1",
+]
+
+ASK = [
+    # uv running code
+    "uv run python -c 'print(1)'",
+    "uv run --with reportlab python -I script.py",
+    "uv run -m http.server",
+    "uv run script.py",
+    "uv run --with x tool.sh",
+    "uv tool run bash",
+    # find actions
+    "find . -exec rm {} ;",
+    "find . -delete",
+    "find . -fprint /etc/x",
+    # awk running commands or writing files
+    "awk 'BEGIN{system(\"id\")}'",
+    "awk '{print > \"out\"}' file",
+    "awk '{print | \"sh\"}' file",
+    "awk -f prog.awk file",
+    # sed writing files or running commands
+    "sed -i '' 's/a/b/' file",
+    "sed -i.bak 's/a/b/' file",
+    "sed -Ei 's/a/b/' file",
+    "sed --in-place=.bak 's/a/b/' file",
+    "sed -f script.sed file",
+    "sed 's/a/b/w out' file",
+    "sed '1e id' file",
+    "sed 'w out' file",
+    "xargs sed -i 's/a/b/'",
+    # sort writing files or running commands
+    "sort -o out file",
+    "sort -uo out file",
+    "sort --output=out file",
+    "sort --compress-program=sh file",
+    # sensitive dirs, also via variables and globs
+    "cat ~/.ssh/id_ed25519",
+    "ls ~/.ssh",
+    "ls ~/.s*",
+    "ls ~/.ss?",
+    "d=.ssh; cat ~/$d/id",
+    # git running commands from config or args
+    "git -c core.fsmonitor=x status",
+    "git --config-env=core.pager=X log",
+    "git bisect run make",
+    "git grep -O vim foo",
+    "git grep -nO less foo",
+    "git grep --open-files-in-pager=vim foo",
+    "git fetch --upload-pack='sh -c id' .",
+    # glab api writes or uploads
+    "glab api -X POST projects/1/jobs/2/retry",
+    "glab api -XPOST projects/1",
+    "glab api --method=DELETE projects/1",
+    "glab api -f a=b projects/1",
+    "glab api -F a=1 projects/1",
+    "glab api -X GET -F 'f=@/etc/passwd' projects/1",
+    "glab api --input body.json projects/1",
+    "glab api --hostname evil.example projects/1",
+    # sh -c keeps the strictest decision
+    "sh -c 'sed -i s/a/b/ file'",
+    "sh -c 'make; sed -i s/a/b/ file'",
+]
+
+RULES = [
+    "curl https://example.com",
+    "python3 script.py",
+    "git push",
+    "glab mr create",
+    "rm ~/file",
+    "mkdir ~/dir",
+    "echo hi > ~/file",
+    "cd $HOME",
+]
+
+DENY = [
+    "cd",
+    "glab",
+    "git -C",
+]
+
+
+@pytest.mark.parametrize("command", ALLOW)
+def test_allow(command: str) -> None:
+    assert verdict(command) == "allow"
+
+
+@pytest.mark.parametrize("command", ASK)
+def test_ask(command: str) -> None:
+    assert verdict(command) == "ask"
+
+
+@pytest.mark.parametrize("command", RULES)
+def test_rules(command: str) -> None:
+    assert verdict(command) == "rules"
+
+
+@pytest.mark.parametrize("command", DENY)
+def test_deny(command: str) -> None:
+    assert verdict(command) == "deny"
+
+
+def test_glab_hosts() -> None:
+    assert bash.glab_hosts() == {"gitlab.com", "gitlab.example.org"}
+
+
+def run_hook(stdin: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, bash.__file__],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+
+
+def run_command(command: str) -> subprocess.CompletedProcess[str]:
+    request = {"hook_event_name": "PreToolUse", "tool_input": {"command": command}}
+    return run_hook(json.dumps(request))
+
+
+def decision_of(result: subprocess.CompletedProcess[str]) -> dict:
+    return json.loads(result.stdout)["hookSpecificOutput"]
+
+
+def test_hook_allows() -> None:
+    result = run_command("ls")
+    assert result.returncode == 0
+    assert decision_of(result) == {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "allow",
+    }
+
+
+def test_hook_asks() -> None:
+    result = run_command("sed -i s/a/b/ file")
+    assert result.returncode == 0
+    output = decision_of(result)
+    assert output["permissionDecision"] == "ask"
+    assert "sed -i" in output["permissionDecisionReason"]
+
+
+def test_hook_leaves_to_rules() -> None:
+    result = run_command("curl https://example.com")
+    assert (result.returncode, result.stdout) == (0, "")
+    assert "curl" in result.stderr
+
+
+def test_hook_denies() -> None:
+    result = run_command("cd")
+    assert (result.returncode, result.stdout) == (2, "")
+    assert "Not allowed" in result.stderr
+
+
+def test_hook_ignores_empty_input() -> None:
+    result = run_hook("")
+    assert (result.returncode, result.stdout) == (0, "")

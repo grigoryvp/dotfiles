@@ -32,5 +32,6 @@ async def _notify(connection: iterm2.Connection) -> None:
 def notify():
     iterm2.run_until_complete(_notify)
 
+
 if __name__ == "__main__":
     notify()

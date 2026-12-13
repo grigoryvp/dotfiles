@@ -674,6 +674,8 @@ EOF
 # of "persistent-apps" and is always shown first, so these land after it.
 _dock_apps() {
   cat <<'EOF'
+/Applications/Anki.app
+/Applications/Sketch.app
 /Applications/Steam.app
 /Applications/Discord.app
 /System/Applications/Mail.app

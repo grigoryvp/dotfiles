@@ -1102,6 +1102,48 @@ EOF
   echo "Black desktop and lock screen background set"
 }
 
+# Published at docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
+# and api.github.com/meta
+_github_host_keys() {
+  cat <<'EOF'
+github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=
+EOF
+}
+
+# ssh-keyscan trusts whatever the network answers: the scanned keys are taken
+# as is only if they are the published ones. A mismatch is either a key
+# rotation not yet reflected here, or a MITM.
+_add_github_host_keys() {
+  hosts="$HOME/.ssh/known_hosts"
+  if ssh-keygen -F github.com -f "$hosts" >/dev/null 2>&1; then
+    echo "GitHub host keys already known"
+    return 0
+  fi
+  # Comment lines with the server banner go to stdout as well
+  scanned=$(ssh-keyscan -t ed25519,ecdsa,rsa github.com 2>/dev/null \
+    | grep -v '^#')
+  if [ -z "$scanned" ]; then
+    echo "❌ Failed to scan GitHub host keys, aborting" >&2
+    exit 1
+  fi
+  unknown=$(echo "$scanned" | grep -vxF "$(_github_host_keys)")
+  if [ -n "$unknown" ]; then
+    echo "⚠️ GitHub host keys differ from the published ones:" >&2
+    echo "$unknown" | ssh-keygen -lf - >&2
+    echo "Compare with docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints" >&2
+    printf "Type 'yes' to trust the scanned keys: "
+    read -r answer
+    if [ "$answer" != "yes" ]; then
+      echo "❌ GitHub host keys not trusted, aborting" >&2
+      exit 1
+    fi
+  fi
+  echo "$scanned" >> "$hosts"
+  echo "GitHub host keys added"
+}
+
 # Skill Manager sources (specs/sm.spec.md)
 _clone_skills() {
   if ! [ -e ~/.ssh/.uploaded_to_github ]; then
@@ -1141,6 +1183,53 @@ _kdbx_show() {
   entry=$1
   shift
   printf '%s\n' "$kdbx_pass" | keepassxc-cli show -q -s "$@" "$kdbx" "$entry"
+}
+
+# Copies stdin. Unlike pbcopy, marks it as concealed, so clipboard managers
+# (nspasteboard.org) keep it out of their history.
+_clip() {
+  osascript -l JavaScript -e '
+    ObjC.import("AppKit");
+    const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+    const text = $.NSString.alloc.initWithDataEncoding(
+      data, $.NSUTF8StringEncoding);
+    const pb = $.NSPasteboard.generalPasteboard;
+    pb.clearContents;
+    pb.setStringForType(text, "public.utf8-plain-text");
+    pb.setStringForType("", "org.nspasteboard.ConcealedType");' >/dev/null
+}
+
+# Succeeds on 'c', fails on space, ignores other keys
+_ask_copy_again() {
+  printf "%s: 'c' to copy again, 'space' to continue\n" "$1"
+  tty_state=$(stty -g)
+  stty -icanon -echo min 1
+  while :; do
+    key=$(dd bs=1 count=1 2>/dev/null)
+    case "$key" in
+      c) ret=0; break ;;
+      " ") ret=1; break ;;
+    esac
+  done
+  stty "$tty_state"
+  return $ret
+}
+
+# Usage: _clip_until_continue prompt command [args]
+# The command is rerun on each copy, so a TOTP code is generated anew.
+_clip_until_continue() {
+  prompt=$1
+  shift
+  while :; do
+    value=$("$@")
+    if [ -z "$value" ]; then
+      echo "❌ Nothing to copy for '$prompt', aborting" >&2
+      exit 1
+    fi
+    printf '%s' "$value" | _clip
+    _ask_copy_again "$prompt" || break
+  done
+  value=
 }
 
 # Secrets of the 1mcp backends (1mcp/mcp.json) and of Hammerspoon, kept out
@@ -1390,10 +1479,8 @@ configure() {
   if ! [ -e ~/.ssh/id_rsa.pub ]; then
     ssh-keygen -t rsa -f "$HOME/.ssh/id_rsa" -N ""
   fi
-  if ! [ -e ~/.ssh/known_hosts ]; then
-    # Allows git clone without fingerprint confirmation
-    ssh-keyscan github.com >> ~/.ssh/known_hosts
-  fi
+  # Allows git clone without fingerprint confirmation
+  _add_github_host_keys
   _install_rosetta
   _install_xcode_tools
   if [ -e /opt/homebrew/bin/brew ]; then
@@ -1505,13 +1592,13 @@ configure() {
       git clone https://github.com/grigoryvp/dotfiles.git ~/dotfiles
     fi
     _kdbx_unlock
-    _kdbx_show github --attributes username --attributes password
-    echo "Sign in to GitHub via Chrome and press enter for TOTP code"
-    read -s
-    _kdbx_show github --totp
-    cat ~/.ssh/id_rsa.pub
-    echo "Add ssh to GitHub and press enter"
-    read -s
+    echo "Sign in to GitHub via Chrome as $(_kdbx_show github \
+      --attributes username)"
+    _clip_until_continue "GitHub password copied" \
+      _kdbx_show github --attributes password
+    _clip_until_continue "GitHub TOTP code copied" _kdbx_show github --totp
+    _clip_until_continue "SSH public key copied, add it to GitHub" \
+      cat ~/.ssh/id_rsa.pub
     # Remote is switched instead of recloning: a fresh clone would lose local
     # changes in ~/dotfiles
     git -C ~/dotfiles remote set-url origin \

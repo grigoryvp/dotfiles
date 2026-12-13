@@ -31,3 +31,10 @@ directories and updates skills with `git pull`. Specified in
 Provides a single "status bar" which is displayed via hammerspoon icons. Used
 by other iTerm-based projects to write logs to. Implemented according to
 `specs/status.spec.md` as `iterm/Scripts/AutoLaunch/status.py` plugin.
+
+## Script Reloader
+
+Restarts the iTerm AutoLaunch scripts whose code changed. Implemented
+according to `specs/reload.spec.md` as Wox plugin
+`wox/plugins/single-file/iterm.py` and iTerm plugin
+`iterm/Scripts/AutoLaunch/reload.py`.

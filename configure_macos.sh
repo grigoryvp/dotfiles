@@ -1246,15 +1246,37 @@ _clone_skills() {
   done
 }
 
-# Secrets of the 1mcp backends (1mcp/mcp.json), kept out of the repository.
-# Each is appended only when missing, so the database is unlocked once.
+# Each keepassxc-cli call asks the master password, so it is asked once
+_kdbx_unlock() {
+  kdbx=~/dotfiles/auth/passwords.kdbx
+  until [ -n "$kdbx_pass" ]; do
+    printf 'Password of %s: ' "$kdbx"
+    stty -echo
+    read -r kdbx_pass
+    stty echo
+    echo
+    if ! printf '%s\n' "$kdbx_pass" | keepassxc-cli ls -q "$kdbx" >/dev/null
+    then
+      kdbx_pass=
+    fi
+  done
+}
+
+# Usage: _kdbx_show entry [keepassxc-cli show options]
+_kdbx_show() {
+  entry=$1
+  shift
+  printf '%s\n' "$kdbx_pass" | keepassxc-cli show -q -s "$@" "$kdbx" "$entry"
+}
+
+# Secrets of the 1mcp backends (1mcp/mcp.json) and of Hammerspoon, kept out
+# of the repository. Each is appended only when missing.
 _write_env_secrets() {
   touch ~/.env
   chmod 600 ~/.env
   if ! grep -q '^export TELEGRAM_APP_ID=' ~/.env; then
-    db=~/dotfiles/auth/passwords.kdbx
-    until out=$(keepassxc-cli show --show-protected \
-      --attributes api_id --attributes api_hash "$db" Telegram); do :; done
+    _kdbx_unlock
+    out=$(_kdbx_show Telegram --attributes api_id --attributes api_hash)
     id=$(echo "$out" | sed -n 1p)
     hash=$(echo "$out" | sed -n 2p)
     if [ -z "$id" ] || [ -z "$hash" ]; then
@@ -1264,6 +1286,17 @@ _write_env_secrets() {
     printf 'export TELEGRAM_APP_ID=%s\nexport TELEGRAM_APP_HASH=%s\n' \
       "$id" "$hash" >> ~/.env
   fi
+  # For the URL shortener of Hammerspoon
+  if ! grep -q '^export VK_SHORTENER_TOKEN=' ~/.env; then
+    _kdbx_unlock
+    token=$(_kdbx_show vk.gvp-url-shortener --attributes token)
+    if [ -z "$token" ]; then
+      echo "❌ No token in the vk.gvp-url-shortener entry, aborting" >&2
+      exit 1
+    fi
+    printf 'export VK_SHORTENER_TOKEN=%s\n' "$token" >> ~/.env
+  fi
+  kdbx_pass=
   # Without a key the AnkiMCP add-on serves any local process
   if ! grep -q '^export ANKIMCP_API_KEY=' ~/.env; then
     printf 'export ANKIMCP_API_KEY=%s\n' "$(openssl rand -hex 32)" >> ~/.env

@@ -251,3 +251,45 @@ for _, symbol in ipairs(app.symbols) do
   assert(symbol[1] ~= "" and not symbol[1]:find("^#"))
   assert(symbol[2] and symbol[2] ~= "")
 end
+
+
+-- The VK token comes from ~/.env in the format configure_macos.sh writes it
+local file = assert(io.open(testSrcDir .. "../configure_macos.sh"))
+local configure = file:read("a")
+file:close()
+local envFormat = configure:match("printf '(export VK_SHORTENER_TOKEN=%%s\\n)'")
+assert(envFormat)
+local envPath = os.tmpname()
+file = assert(io.open(envPath, "w"))
+file:write("export ANKIMCP_API_KEY=x\n")
+file:write(envFormat:gsub("\\n", "\n"):format("t&k"))
+file:close()
+app = App:new()
+app:loadSecrets(envPath)
+os.remove(envPath)
+assert(app.vkToken == "t&k")
+app:loadSecrets(envPath)
+assert(app.vkToken == nil)
+
+local alerts, posts, clipboard = {}, {}, nil
+replaceHs(hs, "alert", {show = function(text) table.insert(alerts, text) end})
+replaceHs(hs, "http", {
+  encodeForQuery = function(text)
+    return (text:gsub("[^%w]", function(c)
+      return ("%%%02X"):format(c:byte())
+    end))
+  end,
+  asyncPost = function(url, _, _, fn) table.insert(posts, {url, fn}) end,
+})
+replaceHs(hs.json, "decode", function(body) return body end)
+replaceHs(hs.pasteboard, "setContents", function(text) clipboard = text end)
+app:_shortenUrl("https://a.b/c")
+assert(#posts == 0 and alerts[1] == "No VK_SHORTENER_TOKEN in ~/.env")
+app.vkToken = "t&k"
+app:_shortenUrl("https://a.b/c")
+assert(#posts == 1)
+assert(posts[1][1]:find("?url=https%3A%2F%2Fa%2Eb%2Fc&", 1, true))
+assert(posts[1][1]:find("&access_token=t%26k&", 1, true))
+posts[1][2](200, {response = {short_url = "https://vk.cc/x"}})
+assert(clipboard == "https://vk.cc/x" and alerts[2] == "Success")
+restoreHs()

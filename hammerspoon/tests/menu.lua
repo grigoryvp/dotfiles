@@ -24,7 +24,6 @@ assert(entries["Indicate new messages"].checked == true)
 -- onHeartbeat() updates these entries by id
 assert(entries["Turn on lights"].id == app.MENU_LIGHTS_ON)
 assert(entries["Turn off lights"].id == app.MENU_LIGHTS_OFF)
-assert(entries["Load passwords"].id == app.MENU_LOAD_PASS)
 
 local checkboxes = {
   ["Indicate new messages"] = "indicateNewMsg",

@@ -42,6 +42,10 @@ according to `specs/observability.spec.md` in
 `hammerspoon/observability.html`; iTerm scripts write to it through
 `iterm/Scripts/AutoLaunch/workflow.py`.
 
+## Hammerspoon
+
+Descriptions of its features are in `hammerspoon/AGENTS.md`.
+
 # Tests
 
 After changing code of Hammerspoon, iTerm plugins or Wox plugins run

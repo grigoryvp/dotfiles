@@ -176,6 +176,8 @@ class App {
     # $this._configureBatteryInfoView();
     $this._installApp("strayge.tray-monitor");
     $this._installApp("windhawk");
+    # Task manager
+    $this._installApp("Ray-lea.Argus");
     # Portable exe; _configureWox starts it once to create the settings db
     $this._installApp("Wox.Wox");
     # For the wox-settings.sql import

@@ -16,7 +16,7 @@
 # - Archive: archives projects on GitHub and GitLab.
 # - Tabs: opens a named tab per worktree, types `claude` and the stack's
 #   dependency install there, and closes it when the worktree is removed.
-# - Status: progress and outcome of the user's commands go to the harness
+# - Status: progress and outcome of the user's commands go to Observability
 #   through workflow.py.
 import asyncio
 import html

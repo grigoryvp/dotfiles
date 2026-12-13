@@ -40,7 +40,7 @@ COMMANDS = {
 
 
 # Returns the error text, or None on success. RPCs return before doing their
-# work, so its outcome shows up in the harness next to the notch.
+# work, so its outcome shows up in Observability next to the notch.
 # The expression goes in argv, so it needs no AppleScript escaping.
 async def invoke_iterm(expression: str) -> str | None:
     proc = await asyncio.create_subprocess_exec(

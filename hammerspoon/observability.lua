@@ -1,7 +1,7 @@
 -- Log, tasks and notifications of the user's workflows, see
--- specs/harness.spec.md. Other processes write over HTTP (main.lua), the UI
--- reads the in-memory state, SQLite only keeps it across restarts.
-harness = {
+-- specs/observability.spec.md. Other processes write over HTTP (main.lua),
+-- the UI reads the in-memory state, SQLite only keeps it across restarts.
+observability = {
   -- By id
   _tasks = {},
   _notifications = {},
@@ -80,14 +80,14 @@ end
 
 
 -- Without start() the state is only in memory, as in tests.
-function harness:start(dbPath)
+function observability:start(dbPath)
   hs.fs.mkdir(dbPath:match("(.+)/"))
   local db = hs.sqlite3.open(dbPath)
   if not db then
-    return print("ERROR: harness can't open " .. dbPath)
+    return print("ERROR: observability can't open " .. dbPath)
   end
   if db:exec(schema) ~= hs.sqlite3.OK then
-    print("ERROR: harness schema: " .. db:errmsg())
+    print("ERROR: observability schema: " .. db:errmsg())
     return db:close()
   end
   for row in db:nrows("SELECT * FROM tasks") do
@@ -111,31 +111,31 @@ end
 
 
 -- A failed write leaves the memory state right until a restart.
-function harness:_write(name, ...)
+function observability:_write(name, ...)
   if not self._db then return end
   local stmt = self._stmts[name]
   stmt:bind_values(...)
   if stmt:step() ~= hs.sqlite3.DONE then
-    print("ERROR: harness " .. name .. ": " .. self._db:errmsg())
+    print("ERROR: observability " .. name .. ": " .. self._db:errmsg())
   end
   stmt:reset()
 end
 
 
 -- "fn" gets the kind of the change: "log", "tasks" or "notifications"
-function harness:onChange(fn)
+function observability:onChange(fn)
   table.insert(self._listeners, fn)
 end
 
 
-function harness:_changed(kind)
+function observability:_changed(kind)
   for _, fn in ipairs(self._listeners) do
     fn(kind)
   end
 end
 
 
-function harness:log(source, text)
+function observability:log(source, text)
   local entry = {time = now(), source = source, text = text}
   table.insert(self._log, entry)
   if #self._log > logTailLen then
@@ -148,7 +148,7 @@ end
 
 -- An update of an unknown task creates it: its start may be lost with a
 -- restart, or the user deleted it while it ran.
-function harness:_updateTask(id, source, title, update)
+function observability:_updateTask(id, source, title, update)
   local task = self._tasks[id]
   local time = now()
   if not task then
@@ -167,7 +167,7 @@ end
 
 
 -- A late start or progress doesn't bring a finished task back.
-function harness:taskStart(id, source, title, text)
+function observability:taskStart(id, source, title, text)
   self:_updateTask(id, source, title, function(task)
     if task.state == "running" then
       task.text = text or task.text
@@ -176,12 +176,12 @@ function harness:taskStart(id, source, title, text)
 end
 
 
-function harness:taskProgress(id, source, title, text)
+function observability:taskProgress(id, source, title, text)
   self:taskStart(id, source, title, text)
 end
 
 
-function harness:taskFinish(id, source, title, ok, text)
+function observability:taskFinish(id, source, title, ok, text)
   self:_updateTask(id, source, title, function(task, time)
     task.state = ok and "success" or "error"
     task.text = text or task.text
@@ -190,7 +190,7 @@ function harness:taskFinish(id, source, title, ok, text)
 end
 
 
-function harness:deleteTask(id)
+function observability:deleteTask(id)
   if not self._tasks[id] then return end
   self._tasks[id] = nil
   self:_write("deleteTask", id)
@@ -199,7 +199,7 @@ end
 
 
 -- Running ones stay: they are deleted one by one.
-function harness:clearTasks()
+function observability:clearTasks()
   for id, task in pairs(self._tasks) do
     if task.state ~= "running" then
       self._tasks[id] = nil
@@ -211,7 +211,7 @@ end
 
 
 -- The latest started task, the running one of them if "running"
-function harness:latestTask(running)
+function observability:latestTask(running)
   local latest = nil
   for _, task in pairs(self._tasks) do
     local fits = not running or task.state == "running"
@@ -225,7 +225,7 @@ end
 
 -- Sources post their conditions on every check, so an unchanged one is
 -- not written. Returns whether it changed.
-function harness:notify(id, source, text)
+function observability:notify(id, source, text)
   local item = self._notifications[id]
   if item and item.source == source and item.text == text then
     return false
@@ -244,7 +244,7 @@ function harness:notify(id, source, text)
 end
 
 
-function harness:deleteNotification(id)
+function observability:deleteNotification(id)
   if not self._notifications[id] then return end
   self._notifications[id] = nil
   self:_write("deleteNotification", id)
@@ -252,19 +252,19 @@ function harness:deleteNotification(id)
 end
 
 
-function harness:clearNotifications()
+function observability:clearNotifications()
   self._notifications = {}
   self:_write("clearNotifications")
   self:_changed("notifications")
 end
 
 
-function harness:hasNotifications()
+function observability:hasNotifications()
   return next(self._notifications) ~= nil
 end
 
 
-function harness:clearLog()
+function observability:clearLog()
   self._log = {}
   self:_write("clearLog")
   self:_changed("log")
@@ -282,7 +282,7 @@ end
 
 
 -- Arrays, newest first; the log oldest first
-function harness:state()
+function observability:state()
   return {
     tasks = sorted(self._tasks, "seq"),
     notifications = sorted(self._notifications, "create_sec"),
@@ -293,7 +293,7 @@ end
 
 -- Posted on every check, so a notification deleted by the user comes back
 -- while the config stays stale. "loadSec" is when the config was loaded.
-function harness:startStaleCheck(srcDir, loadSec)
+function observability:startStaleCheck(srcDir, loadSec)
   local function check()
     -- Read by App:loadSymbols()
     local paths = {srcDir .. "../symbols.csv"}

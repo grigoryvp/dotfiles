@@ -35,7 +35,7 @@ def test_rpcs_exist(run_query):
         registered.update(
             re.findall(r"@iterm2\.RPC\n\s+async def (\w+)\(", script.read_text())
         )
-    # "status" reads the live harness and calls no RPC.
+    # "status" reads the live observability and calls no RPC.
     gm_commands = [c for c in gm.COMMANDS if c not in ("status", "create", "fetch")]
     invoked = []
     for module, keyword, commands in [

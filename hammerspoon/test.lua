@@ -459,7 +459,7 @@ require "main"
 require "menuitem"
 require "notch"
 require "helpers"
-require "harness"
+require "observability"
 require "netstat"
 require "elgato"
 require "gm"
@@ -524,42 +524,43 @@ assert(#found == 1)
 found = gm:_filterChoices({{text = "b-go"}, {text = "a-go"}}, "go")
 assert(found[1].text == "b-go" and found[2].text == "a-go")
 
-harness:taskProgress("orphan", "test", nil, "step")
-assert(harness._tasks.orphan.state == "running")
-harness:taskFinish("lost", "test", "gm X", false, "boom")
-assert(harness._tasks.lost.state == "error")
-assert(harness._tasks.lost.title == "gm X")
-harness:taskProgress("lost", "test", nil, "late")
-assert(harness._tasks.lost.state == "error")
-assert(harness._tasks.lost.text == "boom")
-assert(harness:latestTask().id == "lost")
-assert(harness:latestTask(true).id == "orphan")
-harness:clearTasks()
-assert(harness._tasks.orphan and not harness._tasks.lost)
-assert(harness:notify("test.n", "test", "hi"))
-assert(not harness:notify("test.n", "test", "hi"))
-assert(harness:hasNotifications())
-harness:deleteNotification("test.n")
-assert(not harness:hasNotifications())
-harness:log("test", "line")
-assert(#harness:state().log == 1)
+observability:taskProgress("orphan", "test", nil, "step")
+assert(observability._tasks.orphan.state == "running")
+observability:taskFinish("lost", "test", "gm X", false, "boom")
+assert(observability._tasks.lost.state == "error")
+assert(observability._tasks.lost.title == "gm X")
+observability:taskProgress("lost", "test", nil, "late")
+assert(observability._tasks.lost.state == "error")
+assert(observability._tasks.lost.text == "boom")
+assert(observability:latestTask().id == "lost")
+assert(observability:latestTask(true).id == "orphan")
+observability:clearTasks()
+assert(observability._tasks.orphan and not observability._tasks.lost)
+assert(observability:notify("test.n", "test", "hi"))
+assert(not observability:notify("test.n", "test", "hi"))
+assert(observability:hasNotifications())
+observability:deleteNotification("test.n")
+assert(not observability:hasNotifications())
+observability:log("test", "line")
+assert(#observability:state().log == 1)
 
-harness:taskStart("timer", "test", "T")
-harness._tasks.timer.start_sec = 1000 - 125
+observability:taskStart("timer", "test", "T")
+observability._tasks.timer.start_sec = 1000 - 125
 local text, wait = notch:_attention(1000)
 assert(text == "2m" and wait == 55)
-harness._tasks.timer.start_sec = 1000 - 3 * 24 * 60 * 60
+observability._tasks.timer.start_sec = 1000 - 3 * 24 * 60 * 60
 assert(notch:_attention(1000) == "3d")
-harness:taskFinish("timer", "test", nil, true)
-harness:deleteTask("orphan")
+observability:taskFinish("timer", "test", nil, true)
+observability:deleteTask("orphan")
 assert(notch:_attention(1000) == nil)
 assert(notch:_taskIcon(1000) == "✅")
 assert(notch:_taskIcon(1000 + 10 * 60) == nil)
 
-local _, code = harnessCommands.task_finish({id = "http", source = "test"})
+local commands = observabilityCommands
+local _, code = commands.task_finish({id = "http", source = "test"})
 assert(code == 400)
-_, code = harnessCommands.task_finish({id = "http", source = "test", ok = true})
-assert(code == 200 and harness._tasks.http.state == "success")
-assert(select(2, harnessCommands.notify({id = "x", source = "test"})) == 400)
-assert(select(2, harnessCommands.log({source = "test", text = 1})) == 400)
-assert(select(2, harnessCommands.retract({id = "x"})) == 200)
+_, code = commands.task_finish({id = "http", source = "test", ok = true})
+assert(code == 200 and observability._tasks.http.state == "success")
+assert(select(2, commands.notify({id = "x", source = "test"})) == 400)
+assert(select(2, commands.log({source = "test", text = 1})) == 400)
+assert(select(2, commands.retract({id = "x"})) == 200)

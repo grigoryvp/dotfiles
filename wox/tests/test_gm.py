@@ -28,8 +28,8 @@ def test_no_command_lists_commands(run_query):
     assert invoked == []
 
 
-def test_harness_status():
-    assert gm.harness_status(None) == [("Harness", "unavailable")]
+def test_observability_status():
+    assert gm.observability_status(None) == [("Observability", "unavailable")]
     state = {
         "tasks": [
             {"id": "1", "source": "gm", "state": "running", "title": "gm GO a"},
@@ -38,8 +38,8 @@ def test_harness_status():
         ],
         "notifications": [{"id": "n"}],
     }
-    assert gm.harness_status(state) == [
-        ("Harness", "1 running, 1 notifications"),
+    assert gm.observability_status(state) == [
+        ("Observability", "1 running, 1 notifications"),
         ("Errors", "none"),
     ]
     # Tasks come newest first; one created by a late update has no title.
@@ -48,7 +48,7 @@ def test_harness_status():
         for i in range(7, 0, -1)
     ]
     state["tasks"][0]["title"] = "gm MERGE a"
-    rows = gm.harness_status(state)
+    rows = gm.observability_status(state)
     assert len(rows) == 1 + gm.ERROR_ROWS
     assert rows[1][1] == "gm MERGE a: x"
     assert rows[2][1] == "6: x"

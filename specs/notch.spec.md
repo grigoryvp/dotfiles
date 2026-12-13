@@ -1,9 +1,9 @@
 # Notch Status
 
-The harness state (`specs/harness.spec.md`) and the ping graphs next to
-the notch of the built-in display: a command started from Wox (e.g. `gm
-merge`) shows its progress and result there, notifications show an icon,
-and a click opens the harness window.
+The observability state (`specs/observability.spec.md`) and the ping
+graphs next to the notch of the built-in display: a command started from
+Wox (e.g. `gm merge`) shows its progress and result there, notifications
+show an icon, and a click opens the observability window.
 
 Why: always visible, unlike an iTerm window title, which the Minimal theme
 hides. The menu bar tint
@@ -16,9 +16,9 @@ Status: done.
 ## Components
 
 - **Hammerspoon module** (`hammerspoon/notch.lua`): draws the ears from
-  the harness state, redrawn on its changes, ticks the elapsed time,
+  the observability state, redrawn on its changes, ticks the elapsed time,
   expires results and passes the clicks to `init.lua`, which opens the
-  harness window.
+  observability window.
 - **Hammerspoon app** (`hammerspoon/main.lua`): passes the ping graphs to
   the ears on every heartbeat (0.2 s), as it draws its menu bar item; they
   are drawn by `menuitem.graphElements()`, shared with that item. The item
@@ -93,9 +93,9 @@ are on the right.
   with the graphs only.
 - **Narrowed**: neither status nor graph.
 - **Expiry**: a result disappears from the right ear 10 minutes after the
-  task finished; it stays in the harness window.
+  task finished; it stays in the observability window.
 - **Texts**: task texts are not shown, there is no room; they are in the
-  harness window. Menlo 12, white, centered.
+  observability window. Menlo 12, white, centered.
 
 ## Without the notch
 
@@ -108,16 +108,16 @@ or 🔔), then the message notifications and the timer, as before.
 - **Items**: each graph and each ear text is a separate menu bar item; a
   text item is hidden while empty.
 - **Same rules**: the texts, ticking and expiry are those of the ears.
-- **Click**: on the text items opens the harness window as on the ears, at
-  the item; the graph items open the menu, as the CPU graph does.
+- **Click**: on the text items opens the observability window as on the
+  ears, at the item; the graph items open the menu, as the CPU graph does.
 - **Switch**: checked on every heartbeat, so connecting or disconnecting a
   screen with a notch moves the content between the ears and the menu bar.
 
 ## Click
 
-A click on the left ear opens the harness window on Notifications, on the
-right one on Tasks (`specs/harness.spec.md`). The ears are `hs.canvas`
-objects with mouse events enabled for this.
+A click on the left ear opens the observability window on Notifications,
+on the right one on Tasks (`specs/observability.spec.md`). The ears are
+`hs.canvas` objects with mouse events enabled for this.
 
 ## Open questions
 

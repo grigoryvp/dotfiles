@@ -201,13 +201,13 @@ end
 local ok = {"", 200, {}}
 
 
--- See specs/harness.spec.md. Each returns the HTTP response.
-harnessCommands = {
+-- See specs/observability.spec.md. Each returns the HTTP response.
+observabilityCommands = {
   log = function(json)
     if not isString(json.source) or not isString(json.text) then
       return "log without source or text", 400, {}
     end
-    harness:log(json.source, json.text)
+    observability:log(json.source, json.text)
     return table.unpack(ok)
   end,
 
@@ -216,7 +216,7 @@ harnessCommands = {
       or not isOptString(json.title) or not isOptString(json.text) then
       return "task_start without id or source", 400, {}
     end
-    harness:taskStart(json.id, json.source, json.title, json.text)
+    observability:taskStart(json.id, json.source, json.title, json.text)
     return table.unpack(ok)
   end,
 
@@ -225,7 +225,7 @@ harnessCommands = {
       or not isOptString(json.title) or not isString(json.text) then
       return "task_progress without id, source or text", 400, {}
     end
-    harness:taskProgress(json.id, json.source, json.title, json.text)
+    observability:taskProgress(json.id, json.source, json.title, json.text)
     return table.unpack(ok)
   end,
 
@@ -235,7 +235,8 @@ harnessCommands = {
       or not isOptString(json.text) then
       return "task_finish without id, source or ok", 400, {}
     end
-    harness:taskFinish(json.id, json.source, json.title, json.ok, json.text)
+    observability:taskFinish(json.id, json.source, json.title, json.ok,
+      json.text)
     return table.unpack(ok)
   end,
 
@@ -244,7 +245,7 @@ harnessCommands = {
       or not isString(json.text) then
       return "notify without id, source or text", 400, {}
     end
-    harness:notify(json.id, json.source, json.text)
+    observability:notify(json.id, json.source, json.text)
     return table.unpack(ok)
   end,
 
@@ -252,13 +253,13 @@ harnessCommands = {
     if not isString(json.id) then
       return "retract without id", 400, {}
     end
-    harness:deleteNotification(json.id)
+    observability:deleteNotification(json.id)
     return table.unpack(ok)
   end,
 
-  harness_read = function()
+  observability_read = function()
     local headers = {["Content-Type"] = "application/json"}
-    return hs.json.encode(harness:state()), 200, headers
+    return hs.json.encode(observability:state()), 200, headers
   end,
 }
 
@@ -676,8 +677,8 @@ function App:startHttpServer()
       gm:showMergeFailed(json.worktree, json.reason)
       return "", 200, {}
 
-    elseif harnessCommands[json.command] then
-      return harnessCommands[json.command](json)
+    elseif observabilityCommands[json.command] then
+      return observabilityCommands[json.command](json)
 
     elseif json.command == "gm_rm_confirm" then
       if type(json.worktree) ~= "string" or type(json.reasons) ~= "string" then

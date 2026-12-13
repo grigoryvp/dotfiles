@@ -37,9 +37,10 @@ according to `specs/reload.spec.md` as Wox plugin
 
 Log, tasks and notifications of all workflows, kept by Hammerspoon in
 SQLite and shown next to the notch and in a window under it. Implemented
-according to `specs/harness.spec.md` in `hammerspoon/harness.lua`,
-`hammerspoon/harnessui.lua` and `hammerspoon/harness.html`; iTerm scripts
-write to it through `iterm/Scripts/AutoLaunch/workflow.py`.
+according to `specs/observability.spec.md` in
+`hammerspoon/observability.lua`, `hammerspoon/observabilityui.lua` and
+`hammerspoon/observability.html`; iTerm scripts write to it through
+`iterm/Scripts/AutoLaunch/workflow.py`.
 
 # Tests
 

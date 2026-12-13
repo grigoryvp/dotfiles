@@ -53,13 +53,14 @@ Three independent ones, which don't reference each other.
 The Hammerspoon server (`App:startHttpServer()`, localhost:2020): a POST
 with a JSON body and a `command`, as its other commands. Commands: `log`,
 `task_start`, `task_progress`, `task_finish`, `notify`, `retract` and
-`harness_read`, which returns the in-memory state, so Wox (`gm status`), an
-agent or `curl` can read it.
+`observability_read`, which returns the in-memory state, so Wox (`gm
+status`), an agent or `curl` can read it.
 
 ## Storage
 
-SQLite (`hs.sqlite3`) in `~/.cache/grigoryvp-harness/harness.db`, with a
-minimal load on the system as the main criterion:
+SQLite (`hs.sqlite3`) in
+`~/.cache/grigoryvp-observability/observability.db`, with a minimal load
+on the system as the main criterion:
 
 - On start all tasks and notifications and the last 500 log lines are read
   into memory; the UI works from memory only.
@@ -89,7 +90,7 @@ minimal load on the system as the main criterion:
   Notifications are not logged: they are posted every minute.
 - **Wox**: only reads, for `gm status`; its commands run in iTerm scripts,
   which write.
-- **Hammerspoon**: calls `harness.lua` directly.
+- **Hammerspoon**: calls `observability.lua` directly.
 
 ## Sources
 

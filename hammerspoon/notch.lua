@@ -1,6 +1,6 @@
 -- Two "ears" at the sides of the notch, see specs/notch.spec.md. Left:
 -- the ping to the router and what needs attention: the time of a running
--- harness task or the notifications. Right: the latest task's state icon
+-- observability task or the notifications. Right: the latest task's state icon
 -- and the ping to the internet.
 notch = {
   -- {screen, left, right, height} for each screen with a notch
@@ -245,11 +245,11 @@ end
 -- something runs, else the notifications icon. Also returns the seconds
 -- until it changes, nil if it doesn't.
 function notch:_attention(now)
-  local task = harness:latestTask(true)
+  local task = observability:latestTask(true)
   if task then
     return timerText(now - task.start_sec)
   end
-  if harness:hasNotifications() then
+  if observability:hasNotifications() then
     return notificationIcon
   end
   return nil
@@ -258,7 +258,7 @@ end
 
 -- The latest task's state icon and the seconds until it expires
 function notch:_taskIcon(now)
-  local task = harness:latestTask()
+  local task = observability:latestTask()
   if not task then return nil end
   if task.state == "running" then
     return icons.running
@@ -351,7 +351,7 @@ function notch:start(graphLen)
   self._earWidth = outerPad + textWidth + gap + graphWidth + gap
   self:_findNotches()
   self:_render()
-  harness:onChange(function(kind)
+  observability:onChange(function(kind)
     if kind ~= "log" then self:_render() end
   end)
   self:_checkMenus(hs.application.frontmostApplication())

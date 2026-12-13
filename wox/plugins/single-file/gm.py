@@ -64,7 +64,7 @@ COMMANDS = {
 # Written by iterm/Scripts/AutoLaunch/gm.py, read here and by
 # hammerspoon/gm.lua.
 CACHE_PATH = Path.home() / ".cache" / "grigoryvp-gm" / "projects.json"
-# The harness: started by App:startHttpServer() in hammerspoon/main.lua.
+# Observability: started by App:startHttpServer() in hammerspoon/main.lua.
 HAMMERSPOON_URL = "http://localhost:2020"
 HAMMERSPOON_TIMEOUT_SEC = 1
 ERROR_ROWS = 5
@@ -87,8 +87,8 @@ def cache_status() -> dict[str, str]:
     }
 
 
-def harness_read() -> dict | None:
-    body = json.dumps({"command": "harness_read"}).encode()
+def observability_read() -> dict | None:
+    body = json.dumps({"command": "observability_read"}).encode()
     try:
         with urllib.request.urlopen(
             HAMMERSPOON_URL, data=body, timeout=HAMMERSPOON_TIMEOUT_SEC
@@ -100,12 +100,12 @@ def harness_read() -> dict | None:
 
 # Pairs rather than a dict: entries from the same second share a time. The
 # failed GM tasks rather than the log, which has every step.
-def harness_status(state: dict | None) -> list[tuple[str, str]]:
+def observability_status(state: dict | None) -> list[tuple[str, str]]:
     if state is None:
-        return [("Harness", "unavailable")]
+        return [("Observability", "unavailable")]
     running = sum(1 for t in state["tasks"] if t["state"] == "running")
     notifications = len(state["notifications"])
-    rows = [("Harness", f"{running} running, {notifications} notifications")]
+    rows = [("Observability", f"{running} running, {notifications} notifications")]
     errors = [
         t for t in state["tasks"] if t["source"] == "gm" and t["state"] == "error"
     ]
@@ -135,7 +135,7 @@ def iterm_string(value: str) -> str:
 
 
 # Returns the error text, or None on success. RPCs return before doing their
-# work, so errors in it show up in the harness next to the notch.
+# work, so errors in it show up in Observability next to the notch.
 # The expression goes in argv, so it needs no AppleScript escaping.
 async def invoke_iterm(expression: str) -> str | None:
     proc = await asyncio.create_subprocess_exec(
@@ -267,10 +267,10 @@ class GitManager:
             "Hammerspoon": await running_status("-x", "Hammerspoon"),
             **cache_status(),
         }
-        state = await asyncio.to_thread(harness_read)
+        state = await asyncio.to_thread(observability_read)
         return [
             Result(title=value, sub_title=name, icon=ICON)
-            for name, value in [*rows.items(), *harness_status(state)]
+            for name, value in [*rows.items(), *observability_status(state)]
         ]
 
 

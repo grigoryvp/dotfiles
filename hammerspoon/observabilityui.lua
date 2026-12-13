@@ -1,6 +1,6 @@
--- The harness window under the notch (harness.html), see
--- specs/harness.spec.md.
-harnessui = {
+-- The observability window under the notch (observability.html), see
+-- specs/observability.spec.md.
+observabilityui = {
   _view = nil,
   _tab = "notifications",
   _hiddenSec = 0,
@@ -13,14 +13,14 @@ local height = 420
 local refocusSec = 0.3
 
 
-function harnessui:start(srcDir)
-  local file = io.open(srcDir .. "harness.html")
+function observabilityui:start(srcDir)
+  local file = io.open(srcDir .. "observability.html")
   if not file then
-    return print("ERROR: harnessui can't read harness.html")
+    return print("ERROR: observabilityui can't read observability.html")
   end
   local html = file:read("a")
   file:close()
-  local ucc = hs.webview.usercontent.new("harness")
+  local ucc = hs.webview.usercontent.new("observability")
   ucc:setCallback(function(message)
     self:_onMessage(message.body)
   end)
@@ -41,33 +41,33 @@ function harnessui:start(srcDir)
   end)
   view:html(html)
   self._view = view
-  harness:onChange(function()
+  observability:onChange(function()
     if self._view:isVisible() then self:_render() end
   end)
 end
 
 
-function harnessui:_render()
-  local state = harness:state()
+function observabilityui:_render()
+  local state = observability:state()
   state.now = hs.timer.secondsSinceEpoch()
   self._view:evaluateJavaScript("render(" .. hs.json.encode(state) .. ")")
 end
 
 
-function harnessui:_showTab(tab)
+function observabilityui:_showTab(tab)
   self._tab = tab
   self._view:evaluateJavaScript("showTab('" .. tab .. "')")
 end
 
 
-function harnessui:_hide()
+function observabilityui:_hide()
   if not self._view:isVisible() then return end
   self._view:hide()
   self._hiddenSec = hs.timer.secondsSinceEpoch()
 end
 
 
-function harnessui:_openConsole()
+function observabilityui:_openConsole()
   self:_hide()
   local iterm = hs.application.get("iTerm2")
   if not iterm then return end
@@ -76,24 +76,24 @@ function harnessui:_openConsole()
 end
 
 
-function harnessui:_onMessage(body)
+function observabilityui:_onMessage(body)
   if body.action == "tab" then
     self._tab = body.tab
   elseif body.action == "console" then
     self:_openConsole()
   elseif body.action == "delete" then
     if body.kind == "task" then
-      harness:deleteTask(body.id)
+      observability:deleteTask(body.id)
     elseif body.kind == "notification" then
-      harness:deleteNotification(body.id)
+      observability:deleteNotification(body.id)
     end
   elseif body.action == "clear" then
     if body.kind == "tasks" then
-      harness:clearTasks()
+      observability:clearTasks()
     elseif body.kind == "notifications" then
-      harness:clearNotifications()
+      observability:clearNotifications()
     elseif body.kind == "log" then
-      harness:clearLog()
+      observability:clearLog()
     end
   end
 end
@@ -102,7 +102,7 @@ end
 -- "anchor" is {x, y, screen}: the window is centered under the point. A
 -- click on the ear of the open tab closes the window, on the other ear
 -- switches the tab.
-function harnessui:toggle(tab, anchor)
+function observabilityui:toggle(tab, anchor)
   if not self._view then return end
   if self._view:isVisible() then
     if tab == self._tab then return self:_hide() end

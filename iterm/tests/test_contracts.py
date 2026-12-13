@@ -43,7 +43,7 @@ def sent_commands() -> set[str]:
 def served_commands() -> set[str]:
     main = (ROOT / "hammerspoon" / "main.lua").read_text()
     served = set(re.findall(r'json\.command == "(\w+)"', main))
-    block = main.split("harnessCommands = {", 1)[1].split("\n}", 1)[0]
+    block = main.split("observabilityCommands = {", 1)[1].split("\n}", 1)[0]
     served.update(re.findall(r"^  (\w+) = function", block, re.MULTILINE))
     return served
 

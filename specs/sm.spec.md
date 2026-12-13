@@ -15,7 +15,7 @@ Status: `sm sync` and `sm pull` are done, not tested end to end in iTerm.
 ## Components
 
 Same split as GM (`specs/gm.spec.md`), so all workflow logic lives in iTerm
-scripts and reports to the harness (`specs/harness.spec.md`):
+scripts and reports to Observability (`specs/observability.spec.md`):
 
 - **Wox plugin** (`wox/plugins/single-file/sm.py`): `sm` keyword and
   commands, only forwards them.
@@ -91,9 +91,9 @@ at once (see "iTerm RPCs must return immediately" in `specs/gm.spec.md`).
   Then `git pull --ff-only` with `GIT_TERMINAL_PROMPT=0` and gh as the only
   credential helper, as GM's fetch does. A failed source doesn't stop the
   others, and sync runs after all of them, so the pulled ones are linked.
-- **Tasks and errors**: as in GM, harness tasks named in caps (`sm PULL`,
-  `sm SYNC`) with progress before each pull (`git pull grigoryvp-public`);
-  failures go to the harness log.
+- **Tasks and errors**: as in GM, observability tasks named in caps (`sm
+  PULL`, `sm SYNC`) with progress before each pull (`git pull
+  grigoryvp-public`); failures go to the observability log.
 
 ## Open questions
 

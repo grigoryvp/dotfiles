@@ -18,8 +18,8 @@ function onReadlinkExit(exitCode, stdOut, _)
   package.path = package.path .. ";" .. srcDir .. "?.lua"
 
   require "helpers"
-  require "harness"
-  require "harnessui"
+  require "observability"
+  require "observabilityui"
   require "netstat"
   require "elgato"
   require "menuitem"
@@ -29,19 +29,20 @@ function onReadlinkExit(exitCode, stdOut, _)
   require "usage"
 
   -- The subscriptions go right of the battery
-  harness:start(os.getenv("HOME") .. "/.cache/grigoryvp-harness/harness.db")
+  local cacheDir = os.getenv("HOME") .. "/.cache/grigoryvp-observability"
+  observability:start(cacheDir .. "/observability.db")
   app = App:new(function() usage:createItem() end)
   notch:start(app.maxIcmpHistory)
-  harness:startStaleCheck(srcDir, loadSec)
-  harnessui:start(srcDir)
+  observability:startStaleCheck(srcDir, loadSec)
+  observabilityui:start(srcDir)
   notch:setClickCallback(function(isLeft, anchor)
-    harnessui:toggle(isLeft and "notifications" or "tasks", anchor)
+    observabilityui:toggle(isLeft and "notifications" or "tasks", anchor)
   end)
   app.menuItem:setAttentionClickCallback(function(anchor)
-    harnessui:toggle("notifications", anchor)
+    observabilityui:toggle("notifications", anchor)
   end)
   app.menuItem:setTaskClickCallback(function(anchor)
-    harnessui:toggle("tasks", anchor)
+    observabilityui:toggle("tasks", anchor)
   end)
   app:setSrcDir(srcDir)
   usage:start(srcDir)

@@ -40,7 +40,7 @@ end
 function gm:_logError(message)
   print("ERROR: gm " .. message)
   local entry = message:gsub("%s*\n%s*", " | "):gsub("[ |]+$", "")
-  harness:log("gm", entry)
+  observability:log("gm", entry)
 end
 
 

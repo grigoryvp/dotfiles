@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Shared by the workflow scripts (gm.py, sm.py, reload.py): commands as
-# harness tasks, the harness log and notifications (specs/harness.spec.md),
-# error reporting and background tasks. Each script runs in its own
-# process, so this module's state is per script.
+# tasks, the log and notifications in Observability
+# (specs/observability.spec.md), error reporting and background tasks. Each
+# script runs in its own process, so this module's state is per script.
 import asyncio
 import contextvars
 import http.client
@@ -20,7 +20,7 @@ from pathlib import Path
 HOMEBREW_BIN = "/opt/homebrew/bin"
 # Started by App:startHttpServer() in hammerspoon/main.lua.
 HAMMERSPOON_URL = "http://localhost:2020"
-# The harness isn't fault tolerant: a lost write is fine, a slow one would
+# Observability isn't fault tolerant: a lost write is fine, a slow one would
 # hold the writes queued after it.
 POST_TIMEOUT_SEC = 1
 
@@ -44,7 +44,7 @@ def find_cli(name: str) -> str | None:
 def post(command: str, **fields) -> None:
     body = {"command": command, **fields}
     if _queue is None:
-        print(f"harness: {body}")
+        print(f"observability: {body}")
         return
     _queue.put_nowait(body)
 
@@ -64,7 +64,7 @@ def _send(body: dict) -> None:
     # A Hammerspoon reload mid-request breaks HTTP, not only the socket. Not
     # reported: the report would be posted too.
     except (OSError, http.client.HTTPException) as error:
-        print(f"harness {body['command']} failed: {error!r}")
+        print(f"observability {body['command']} failed: {error!r}")
 
 
 @dataclass
@@ -127,7 +127,7 @@ def log(message: str) -> str:
 
 
 # Background work has no caller to return errors to, so they go to the
-# Script Console and the harness log, and fail the command if one runs.
+# Script Console and the observability log, and fail the command if one runs.
 def report(message: str) -> None:
     command = _command.get()
     if command is None or command.finished:

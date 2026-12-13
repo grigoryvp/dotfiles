@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "Scripts" / "AutoLaunch"))
 import workflow
 
 
-# The harness writes of the code under test, instead of HTTP.
+# Observability writes of the code under test, instead of HTTP.
 @pytest.fixture
 def posts(monkeypatch) -> list[dict]:
     sent: list[dict] = []

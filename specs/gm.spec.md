@@ -45,8 +45,8 @@ with first-class access to tabs and sessions.
   for the periodic refresh.
 - `gm status` (done): debug info: query fields, plugin Python, whether
   iTerm2, the iTerm script and Hammerspoon are running, project cache age
-  (file mtime), project count per host, harness state and the last 5
-  failed GM tasks (`harness_read`, see `specs/harness.spec.md`).
+  (file mtime), project count per host, observability state and the last 5
+  failed GM tasks (`observability_read`, see `specs/observability.spec.md`).
 
 `gm` with no command lists the commands; selecting one changes the query to
 `gm <command> `. Wox also suggests commands itself from the `Commands`
@@ -451,10 +451,10 @@ below). Dismissing either chooser or a failure does nothing.
   clones in `~/git`; GM keeps no separate state. Every listing, for `gm new`,
   `gm go`, `gm rm` and `gm merge` alike, runs `git worktree prune` first, so worktrees
   whose directory was deleted by hand don't show up.
-- **Tasks** (done): each user's command is a harness task
-  (`specs/harness.spec.md`) through `workflow.py`: progress before steps
-  that can take long or fail on the network (clone, fetch, push, `gh repo
-  create`, `gm refresh`, worktree removal), then success or the first
+- **Tasks** (done): each user's command is an observability task
+  (`specs/observability.spec.md`) through `workflow.py`: progress before
+  steps that can take long or fail on the network (clone, fetch, push, `gh
+  repo create`, `gm refresh`, worktree removal), then success or the first
   failure. The command is named in caps, e.g. `gm RM pycon25`, to stand
   out. The periodic refresh is no task: offline it would fail all the
   time. RPCs start commands with `run_command()`, which sets a
@@ -466,7 +466,7 @@ below). Dismissing either chooser or a failure does nothing.
   `gm rm` waiting for a confirmation.
 - **Error reporting** (done): every failure described above as printed to
   the Script Console goes through `report()` (in `workflow.py`, shared with
-  SM) to the harness log as one line (multi-line stderr, or stdout if
+  SM) to the observability log as one line (multi-line stderr, or stdout if
   stderr is empty, since git merge prints conflicts there, is joined with
   ` | `). `run_in_background()` reports unhandled exceptions of its tasks
   too, with the traceback in the console only. Hammerspoon's own failures

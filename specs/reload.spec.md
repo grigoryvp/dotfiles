@@ -11,7 +11,7 @@ done.
 - **Wox plugin** (`wox/plugins/single-file/iterm.py`): `iterm` keyword and
   commands, only forwards them, as GM's does.
 - **iTerm script** (`iterm/Scripts/AutoLaunch/reload.py`): all logic,
-  reports to the harness (`specs/harness.spec.md`) like GM.
+  reports to Observability (`specs/observability.spec.md`) like GM.
 
 ## Call chain
 

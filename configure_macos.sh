@@ -622,31 +622,6 @@ _configure_keepassxc() {
   echo "KeePassXC configured"
 }
 
-# Input method name lookup for debug purpose
-_install_im_select() {
-  if [ -e ~/.local/bin/im-select ]; then
-    echo "im-select already installed"
-    return 0
-  fi
-  # Upstream install_mac.sh writes into root-owned /usr/local/bin and ignores
-  # the failure, so fetch the binary ourselves
-  host="raw.githubusercontent.com"
-  url="https://$host/daipeihust/im-select/master/macOS/out"
-  if [ "$(uname -m)" = "arm64" ]; then
-    url="$url/apple/im-select"
-  else
-    url="$url/intel/im-select"
-  fi
-  echo "Downloading im-select..."
-  mkdir -p ~/.local/bin/
-  if ! curl -fLSs -o ~/.local/bin/im-select "$url"; then
-    echo "❌ Failed to download '$url', aborting" >&2
-    rm -f ~/.local/bin/im-select
-    exit 1
-  fi
-  chmod +x ~/.local/bin/im-select
-}
-
 # Used by iTerm2 Python runtime
 _install_rosetta() {
   if [ "$(uname -m)" != "arm64" ]; then
@@ -853,6 +828,8 @@ _input_source_layout() {
 EOF
 }
 
+# Id of the current input source, as Karabiner's "select_input_source"
+# matches it: hs -c "hs.keycodes.currentSourceID()"
 _configure_input_sources() {
   # Writing the whole array keeps this idempotent, unlike "-array-add".
   # Order here is the order of the input menu. Kotoeri needs two entries:
@@ -1505,8 +1482,6 @@ configure() {
   # before the app starts, since it rewrites the domain from memory on exit.
   defaults write digital.twisted.noTunes hideIcon -bool true
   open -a noTunes
-
-  _install_im_select
 
   # For installing Swift
   mise settings experimental=true

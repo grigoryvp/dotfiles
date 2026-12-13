@@ -12,6 +12,7 @@ import os
 import sys
 import json
 import builtins
+import fnmatch
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -60,6 +61,184 @@ class AskPermission:
             [v for v in decisions if isinstance(v, AskPermission)]), None)
 
 
+class AskAlways(AskPermission):
+    """AskPermission leaves the call to the permission rules, which allow
+    e.g. any "Bash(sed:*)"; this one asks regardless."""
+
+    @staticmethod
+    def find(decisions):
+        return next(iter(
+            [v for v in decisions if isinstance(v, AskAlways)]), None)
+
+
+SENSITIVE_DIRS = [".ssh"]
+
+
+WORD_SEPARATORS = re.compile(r"[\s/'\"=:;|&()<>`]+")
+QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+
+
+def mentions_sensitive_dir(source: str) -> bool:
+    # The whole text is checked, so a path in a variable or a "for" list is
+    # caught too
+    if any(w in SENSITIVE_DIRS for w in WORD_SEPARATORS.split(source)):
+        return True
+    # Quoted globs, like ".*" of a grep regex, don't expand. A wildcard can't
+    # match a leading dot.
+    for word in WORD_SEPARATORS.split(QUOTED.sub(" ", source)):
+        if (word.startswith(".") and any(c in word for c in "*?[")
+                and any(fnmatch.fnmatchcase(n, word) for n in SENSITIVE_DIRS)):
+            return True
+    return False
+
+
+INTERPRETER = re.compile(r"python[\d.]*|sh|bash|zsh|dash|node|ruby|perl|osascript")
+# Options of "uv run" followed by a separate value, to find the program
+UV_RUN_VALUE_OPTIONS = {
+    "--with", "--with-editable", "--with-requirements", "-p", "--python",
+    "--project", "--directory", "--package", "--extra", "--group",
+    "--only-group", "--no-group", "--env-file", "--index", "--index-url",
+    "--extra-index-url", "--default-index", "-f", "--find-links",
+    "--config-file", "--cache-dir", "--from",
+}
+FIND_ACTIONS = {
+    "-exec", "-execdir", "-ok", "-okdir", "-delete",
+    "-fprint", "-fprint0", "-fprintf", "-fls",
+}
+# system(), pipes to and from commands, output redirection
+AWK_DANGER = re.compile(
+    r"\bsystem\s*\(|(?<!\|)\|(?!\|)|\bprintf?\b[^;{}]*>")
+# "w file" command or s///w flag, GNU "e" command or s///e flag
+SED_DANGER = re.compile(r"(?:^|[;{}\n\d$/!])[gpIiMm0-9]*\s*[wWe](?:\s|$)")
+
+
+def unquote(arg: str) -> str:
+    return arg.strip("'\"")
+
+
+def uv_danger(args: list[str]) -> str | None:
+    args = [unquote(v) for v in args]
+    # "uv python ..." manages interpreters
+    if args[:1] == ["python"]:
+        args = args[1:]
+    if any(INTERPRETER.fullmatch(Path(v).name) for v in args):
+        return "uv with an interpreter"
+    if "run" not in args:
+        return None
+    rest = args[args.index("run") + 1:]
+    while rest and rest[0].startswith("-"):
+        opt = rest.pop(0)
+        if opt in ("-m", "--module", "-s", "--script"):
+            return f"uv run {opt}"
+        if opt in UV_RUN_VALUE_OPTIONS and rest:
+            rest.pop(0)
+    if rest and rest[0].endswith((".py", ".pyw", ".sh")):
+        return f"uv run of the {rest[0]} script"
+    return None
+
+
+def git_subcommand_danger(sub: str, args: list[str]) -> str | None:
+    args = [unquote(v) for v in args]
+    if sub == "bisect" and "run" in args:
+        return "git bisect run"
+    # Runs the given command instead of git-upload-pack for a local remote
+    if sub == "fetch" and any(v.startswith("--upload-pack") for v in args):
+        return "git fetch --upload-pack"
+    if sub == "grep":
+        for arg in args:
+            # "-O" runs its value as a pager over the matched files
+            if (re.match(r"-[a-zA-Z]*O", arg)
+                    or arg.startswith("--open-files-in-pager")):
+                return f"git grep {arg}"
+    return None
+
+
+def glab_hosts() -> set[str]:
+    """Hosts glab has credentials for: the keys under "hosts:" in its
+    config, read without a YAML parser."""
+    path = Path.home() / ".config" / "glab-cli" / "config.yml"
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return set()
+    hosts = set()
+    in_hosts = False
+    indent = None
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line[0].isspace():
+            in_hosts = line.rstrip() == "hosts:"
+            continue
+        if in_hosts:
+            cur = len(line) - len(line.lstrip())
+            indent = indent or cur
+            if cur == indent and (m := re.fullmatch(r"\s*([\w.-]+):\s*", line)):
+                hosts.add(m.group(1))
+    return hosts
+
+
+GLAB_API_VALUE_OPTIONS = {
+    "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input",
+    "--hostname",
+}
+
+
+def glab_api_danger(args: list[str]) -> str | None:
+    # glab switches from GET to POST once any field is given
+    method = None
+    fields = False
+    args = [unquote(v) for v in args]
+    while args:
+        name, _, value = args.pop(0).partition("=")
+        if name.startswith("-X") and name != "-X":
+            name, value = "-X", name.removeprefix("-X")
+        if name in GLAB_API_VALUE_OPTIONS and not value and args:
+            value = args.pop(0)
+        match name:
+            case "-X" | "--method":
+                method = value
+            case "-f" | "--raw-field":
+                fields = True
+            case "-F" | "--field":
+                # "key=@file" sends the file
+                if "=@" in value:
+                    return f"glab api {name} {value}"
+                fields = True
+            case "--input":
+                return f"glab api --input {value}"
+            # The URL with its query would go to an arbitrary host
+            case "--hostname" if value not in glab_hosts():
+                return f"glab api --hostname {value}"
+    if (method or ("POST" if fields else "GET")).upper() != "GET":
+        return f"glab api {method or 'POST'}"
+    return None
+
+
+def dangerous_args(cmd: str, args: list[str]) -> str | None:
+    """Arguments that turn an allowed reader into a writer or a runner."""
+    if cmd == "uv":
+        return uv_danger(args)
+    if cmd == "find" and (found := FIND_ACTIONS.intersection(args)):
+        return f"find {" ".join(sorted(found))}"
+    if cmd == "awk":
+        for arg in args:
+            if arg in ("-f", "--file") or AWK_DANGER.search(unquote(arg)):
+                return f"awk {arg}"
+    if cmd == "sed":
+        for arg in args:
+            if (re.match(r"-[a-zA-Z]*[iIf]", arg)
+                    or arg.startswith(("--in-place", "--file"))
+                    or SED_DANGER.search(unquote(arg))):
+                return f"sed {arg}"
+    if cmd == "sort":
+        for arg in args:
+            if (re.match(r"-[a-zA-Z]*o", arg)
+                    or arg.startswith(("--output", "--compress-program"))):
+                return f"sort {arg}"
+    return None
+
+
 @dataclass
 class State:
     cwd: str | None = None
@@ -82,7 +261,7 @@ def json_from_stdin():
 
 def is_git_command_allowed(args: list[str], state: State):
     args = args[:]
-    OPTIONS = ["-C", "-c"]
+    OPTIONS = ["-C"]
     FLAGS = ["--no-pager"]
     ALLOWED = {
         "bisect": [...],
@@ -108,6 +287,11 @@ def is_git_command_allowed(args: list[str], state: State):
             if arg in OPTIONS:
                 args.pop(0)
                 continue
+            # Config can name commands to run: core.fsmonitor, core.pager...
+            if arg == "-c" or arg.startswith("--config-env"):
+                return AskAlways(" ".join(["git", *src_args]), state)
+            if reason := git_subcommand_danger(arg, args):
+                return AskAlways(reason, state)
             remaining_args = args
             if allowed_params := ALLOWED.get(arg, None):
                 for param in allowed_params:
@@ -167,6 +351,8 @@ def is_command_allowed(sequence: list[str], state: State):
         return
     cmd, *args = sequence
     if cmd in ALLOWED:
+        if reason := dangerous_args(cmd, args):
+            return AskAlways(reason, state)
         return True
     # Claude can run either 'gradlew' or './gradlew'
     if cmd in LOCAL_ALLOWED or cmd.lstrip("./") in LOCAL_ALLOWED:
@@ -258,8 +444,9 @@ def is_command_allowed(sequence: list[str], state: State):
     if cmd == "glab":
         if args[:1] == ["--version"]:
             return True
-        # GET api request (ex list issues)?
-        if args[:1] == ["api"] and not ("--method" in args):
+        if args[:1] == ["api"]:
+            if reason := glab_api_danger(args[1:]):
+                return AskAlways(reason, state)
             return True
         if args[:2] == ["mr", "view"]:
             return True
@@ -394,6 +581,8 @@ tree = parser.parse(source)
 state = State()
 decisions = []
 walk_ast(tree.root_node, source, state, decisions)
+if mentions_sensitive_dir(source.decode("utf-8")):
+    decisions.append(AskAlways("access to a sensitive dir", state))
 
 if all(decisions):
     print(json.dumps({
@@ -408,6 +597,16 @@ if all(decisions):
 if (decision := NotAllowed.find(decisions)) is not None:
     sys.stderr.write(str(decision))
     sys.exit(2)
+
+if (decision := AskAlways.find(decisions)) is not None:
+    print(json.dumps({
+        "hookSpecificOutput": {
+            "hookEventName": request["hook_event_name"],
+            "permissionDecision": "ask",
+            "permissionDecisionReason": str(decision),
+        }
+    }))
+    sys.exit(0)
 
 if (decision := AskPermission.find(decisions)) is not None:
     sys.stderr.write(str(decision))

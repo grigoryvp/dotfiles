@@ -1247,6 +1247,7 @@ _clone_skills() {
 }
 
 # Each keepassxc-cli call asks the master password, so it is asked once
+# per run and kept until configure() ends
 _kdbx_unlock() {
   kdbx=~/dotfiles/auth/passwords.kdbx
   until [ -n "$kdbx_pass" ]; do
@@ -1296,7 +1297,6 @@ _write_env_secrets() {
     fi
     printf 'export VK_SHORTENER_TOKEN=%s\n' "$token" >> ~/.env
   fi
-  kdbx_pass=
   # Without a key the AnkiMCP add-on serves any local process
   if ! grep -q '^export ANKIMCP_API_KEY=' ~/.env; then
     printf 'export ANKIMCP_API_KEY=%s\n' "$(openssl rand -hex 32)" >> ~/.env
@@ -1630,23 +1630,11 @@ configure() {
     if ! [ -e ~/dotfiles ]; then
       git clone https://github.com/grigoryvp/dotfiles.git ~/dotfiles
     fi
-    while true; do
-      keepassxc-cli show --show-protected \
-        --attributes username \
-        --attributes password \
-        ~/dotfiles/auth/passwords.kdbx github
-      if [ $? -eq 0 ]; then
-        break
-      fi
-    done
+    _kdbx_unlock
+    _kdbx_show github --attributes username --attributes password
     echo "Sign in to GitHub via Chrome and press enter for TOTP code"
     read -s
-    while true; do
-      keepassxc-cli show --totp ~/dotfiles/auth/passwords.kdbx github
-      if [ $? -eq 0 ]; then
-        break
-      fi
-    done
+    _kdbx_show github --totp
     cat ~/.ssh/id_rsa.pub
     echo "Add ssh to GitHub and press enter"
     read -s
@@ -1937,6 +1925,7 @@ configure() {
   # Apply changes
   killall SystemUIServer 2>/dev/null || true
 
+  kdbx_pass=
   echo "✅ configuration complete"
 }
 

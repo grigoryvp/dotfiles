@@ -1473,6 +1473,12 @@ configure() {
     echo "Installing uvc-util..."
     CUR_DIR=$(pwd)
     git clone https://github.com/jtfrey/uvc-util.git
+    # Pinned: built from source without review, upstream idle since 2024
+    if ! git -C uvc-util checkout -q 8110da7025c95eea3096a7181af9a46c0cc7ac37
+    then
+      echo "❌ Failed to check out the pinned uvc-util commit, aborting" >&2
+      exit 1
+    fi
     cd uvc-util/src
     gcc -o uvc-util -framework IOKit -framework Foundation \
       uvc-util.m UVCController.m UVCType.m UVCValue.m
@@ -1740,8 +1746,6 @@ configure() {
   defaults write com.apple.applemultitouchtrackpad TrackpadHandResting -int 0
   # Save to disk instead of iCloud by default.
   defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud false
-  # Disable the app open confirmation.
-  defaults write com.apple.LaunchServices LSQuarantine false
   # Input languages and locale
   defaults write -g AppleLanguages -array "en" "ru" "ja"
   defaults write -g AppleLocale -string "en_RU"

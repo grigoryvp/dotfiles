@@ -107,7 +107,9 @@ class App:
         self.bundle_id = bundle_id
 
     def _asn(self, *cmd: str) -> str | None:
-        out = subprocess.run(["lsappinfo", *cmd], capture_output=True, text=True).stdout
+        out = subprocess.run(
+            ["lsappinfo", *cmd], check=False, capture_output=True, text=True
+        ).stdout
         m = ASN_RE.search(out)
         return m.group(0) if m else None
 
@@ -125,6 +127,7 @@ class App:
     def quit(self) -> None:
         subprocess.run(
             ["osascript", "-l", "JavaScript", "-e", QUIT_JS, self.bundle_id],
+            check=False,
             capture_output=True,
         )
 
@@ -224,7 +227,7 @@ class Bridge:
             return
         try:
             reply = self._dispatch(method, msg)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             log(f"{method} failed: {e!r}")
             reply = {"error": {"code": -32603, "message": str(e)}}
         self.send({"jsonrpc": "2.0", "id": msg["id"], **reply})

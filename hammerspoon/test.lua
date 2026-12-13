@@ -1,7 +1,11 @@
+-- The hammerspoon dir; tests read sources from it and run tests/*.lua
+testSrcDir = nil
+
+
 function curDirToModuleSearchPath()
   local srcFile = debug.getinfo(1).source:match("@?(.*)")
-  local srcDir = srcFile:match("(.+[/\\])") or "./"
-  package.path = package.path .. ";" .. srcDir .. "?.lua"
+  testSrcDir = srcFile:match("(.+[/\\])") or "./"
+  package.path = package.path .. ";" .. testSrcDir .. "?.lua"
 end
 
 
@@ -564,3 +568,9 @@ assert(code == 200 and observability._tasks.http.state == "success")
 assert(select(2, commands.notify({id = "x", source = "test"})) == 400)
 assert(select(2, commands.log({source = "test", text = 1})) == 400)
 assert(select(2, commands.retract({id = "x"})) == 200)
+
+-- Tests of each area live in tests/, which Hammerspoon doesn't load. They
+-- may extend the hs mock above, but restore anything they replace.
+for _, name in ipairs({"gm", "observability"}) do
+  dofile(testSrcDir .. "tests/" .. name .. ".lua")
+end

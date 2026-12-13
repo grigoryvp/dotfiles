@@ -1,3 +1,4 @@
+import ast
 import re
 from pathlib import Path
 
@@ -18,6 +19,14 @@ def test_sm_commands(run_query):
         assert invoked == [f"sm_{name}()"], name
 
 
+def test_no_command_lists_commands(run_query):
+    for module, keyword in [(sm, "sm"), (iterm, "iterm")]:
+        results, invoked = run_query(module, keyword)
+        titles = [r.title for r in results]
+        assert titles == [f"{keyword} {name}" for name in module.COMMANDS]
+        assert invoked == []
+
+
 def test_metadata_lists_commands():
     for module in (gm, iterm, sm):
         header = Path(module.__file__).read_text()
@@ -28,13 +37,22 @@ def test_metadata_lists_commands():
 ITERM_SCRIPTS = Path(__file__).parents[2] / "iterm" / "Scripts" / "AutoLaunch"
 
 
-# The Wox plugins call RPCs that the iTerm scripts register by name.
-def test_rpcs_exist(run_query):
-    registered = set()
+# Parameter names of the RPCs that the iTerm scripts register, by name.
+def registered_rpcs() -> dict[str, list[str]]:
+    rpcs = {}
     for script in ITERM_SCRIPTS.glob("*.py"):
-        registered.update(
-            re.findall(r"@iterm2\.RPC\n\s+async def (\w+)\(", script.read_text())
-        )
+        for node in ast.walk(ast.parse(script.read_text())):
+            if isinstance(node, ast.AsyncFunctionDef) and any(
+                ast.unparse(d) == "iterm2.RPC" for d in node.decorator_list
+            ):
+                rpcs[node.name] = [a.arg for a in node.args.args]
+    return rpcs
+
+
+# The Wox plugins call RPCs that the iTerm scripts register by name, with
+# their parameters as the named arguments.
+def test_rpcs_exist(run_query):
+    registered = registered_rpcs()
     # "status" reads the live observability and calls no RPC.
     gm_commands = [c for c in gm.COMMANDS if c not in ("status", "create", "fetch")]
     invoked = []
@@ -48,4 +66,5 @@ def test_rpcs_exist(run_query):
             invoked += run_query(module, keyword, name, search)[1]
     assert invoked
     for expression in invoked:
-        assert expression.partition("(")[0] in registered, expression
+        name, _, args = expression.partition("(")
+        assert registered.get(name) == re.findall(r"(?:^|, )(\w+):", args), expression

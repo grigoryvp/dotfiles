@@ -1,0 +1,188 @@
+# configure_macos.sh is only read here: sourcing it runs the configuration.
+import ast
+import json
+import os
+import plistlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from app_bridge import read_env_file
+from conftest import DIR
+
+REPO = DIR.parent
+SERVERS = json.loads((DIR / "mcp.json").read_text())["mcpServers"]
+CONFIGURE = (REPO / "configure_macos.sh").read_text()
+BRIDGES = [s["args"] for s in SERVERS.values() if s["command"] == "app_bridge.py"]
+
+
+def shell_function(name: str) -> str:
+    m = re.search(rf"^{name}\(\) {{\n(.*?)^}}$", CONFIGURE, re.MULTILINE | re.DOTALL)
+    assert m, name
+    return m.group(1)
+
+
+def flag_values(args: list[str], switches: tuple[str, ...] = ()) -> dict[str, str]:
+    flags = {}
+    for i, arg in enumerate(args):
+        if arg.startswith("--") and arg not in switches:
+            assert i + 1 < len(args) and not args[i + 1].startswith("--"), arg
+            flags[arg] = args[i + 1]
+    return flags
+
+
+def bridge_options() -> dict[str, bool]:
+    """Option of app_bridge.py argparse -> whether it is required."""
+    tree = ast.parse((DIR / "app_bridge.py").read_text())
+    options = {}
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "add_argument"
+        ):
+            arg = node.args[0]
+            assert isinstance(arg, ast.Constant)
+            options[arg.value] = any(
+                kw.arg == "required"
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value
+                for kw in node.keywords
+            )
+    return options
+
+
+# The 1mcp agent finds the commands through its PATH, which has 1mcp/
+@pytest.mark.parametrize("name", SERVERS)
+def test_command_is_script_in_1mcp(name: str) -> None:
+    path = DIR / SERVERS[name]["command"]
+    assert os.access(path, os.X_OK)
+    assert path.read_text().startswith("#!")
+
+
+def test_bridge_args_match_argparse() -> None:
+    options = bridge_options()
+    required = {name for name, is_required in options.items() if is_required}
+    assert required == {"--app", "--url"}
+    assert BRIDGES
+    for args in BRIDGES:
+        flags = flag_values(args)
+        assert set(flags) <= set(options)
+        assert required <= set(flags)
+
+
+# The cache and state files are named by the bundle id
+def test_bridged_apps_are_unique() -> None:
+    apps = [flag_values(args)["--app"] for args in BRIDGES]
+    assert len(apps) == len(set(apps))
+
+
+def env_format(name: str) -> str:
+    """printf format with which configure_macos.sh writes name to ~/.env."""
+    m = re.search(rf"printf '([^']*export {name}=%s[^']*)'", CONFIGURE)
+    assert m, name
+    return m.group(1)
+
+
+def printf(fmt: str, *args: str) -> str:
+    return subprocess.run(
+        ["printf", fmt, *args], check=True, capture_output=True, text=True
+    ).stdout
+
+
+def test_token_env_is_written_by_configure(home: Path) -> None:
+    names = [flag_values(a)["--token-env"] for a in BRIDGES if "--token-env" in a]
+    assert names
+    for name in names:
+        (home / ".env").write_text(printf(env_format(name), "abc"))
+        assert read_env_file(name) == "abc"
+
+
+# The AnkiMCP add-on gets the key that the bridge sends
+def test_anki_addon_gets_same_key(home: Path) -> None:
+    m = re.search(r"key=\$\(sed -n '([^']*ANKIMCP_API_KEY[^']*)' ~/.env\)", CONFIGURE)
+    assert m
+    env = printf(env_format("ANKIMCP_API_KEY"), "abc")
+    key = subprocess.run(
+        ["sed", "-n", m.group(1)], input=env, check=True, capture_output=True, text=True
+    ).stdout
+    assert key == "abc\n"
+
+
+# launchd does not load ~/.env, mcp-tg.sh does
+def test_mcp_tg_gets_telegram_credentials(tmp_path: Path, home: Path) -> None:
+    fmt = env_format("TELEGRAM_APP_ID")
+    names = re.findall(r"export (\w+)=%s", fmt)
+    assert names == ["TELEGRAM_APP_ID", "TELEGRAM_APP_HASH"]
+    (home / ".env").write_text(printf(fmt, "42", "h"))
+    fake_bin = tmp_path / "fake_bin"
+    fake_bin.mkdir()
+    fake = fake_bin / "mcp-tg"
+    fake.write_text(
+        '#!/bin/sh\nprintf \'{"id":"%s","hash":"%s"}\\n\' '
+        '"$TELEGRAM_APP_ID" "$TELEGRAM_APP_HASH"\n'
+    )
+    fake.chmod(0o755)
+    # Python of the test first: mise shims fail with a tmp HOME
+    path = [
+        os.path.dirname(sys.executable),
+        str(fake_bin),
+        str(DIR),
+        "/usr/bin",
+        "/bin",
+    ]
+    proc = subprocess.run(
+        ["sh", str(DIR / "mcp-tg.sh")],
+        check=False,
+        env={"HOME": str(home), "PATH": os.pathsep.join(path)},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=10,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout) == {"id": "42", "hash": "h"}
+    assert re.search(
+        r"^exec answer_pings\.py mcp-tg$", (DIR / "mcp-tg.sh").read_text(), re.MULTILINE
+    )
+
+
+def launch_agent() -> tuple[dict, str]:
+    body = shell_function("_configure_1mcp")
+    home = "/Users/test"
+    values = {"HOME": home}
+    for name, value in re.findall(r'^\s*(label|path)="([^"]*)"$', body, re.MULTILINE):
+        values[name] = re.sub(r"\$(\w+)", lambda m: values[m.group(1)], value)
+    plist = re.search(
+        r'cat > "\$plist" <<EOF\n(.*?)^EOF$', body, re.MULTILINE | re.DOTALL
+    )
+    assert plist
+    text = re.sub(r"\$(\w+)", lambda m: values[m.group(1)], plist.group(1))
+    return plistlib.loads(text.encode()), home
+
+
+def test_launch_agent() -> None:
+    agent, home = launch_agent()
+    assert agent["Label"] == "app.1mcp.agent"
+    args = agent["ProgramArguments"]
+    assert args[1] == "serve"
+    flags = flag_values(args[2:], switches=("--enable-auth",))
+    assert flags["--transport"] == "http"
+    assert flags["--host"] == "127.0.0.1"
+    assert flags["--external-url"] == f"http://127.0.0.1:{flags['--port']}"
+    assert "--enable-auth" in args
+    assert (
+        agent["EnvironmentVariables"]["PATH"].split(":")[0] == f"{home}/dotfiles/1mcp"
+    )
+    assert "ln -fs ~/dotfiles/1mcp/mcp.json ~/.config/1mcp/mcp.json" in CONFIGURE
+
+
+def test_readme_clients_use_launch_agent_port() -> None:
+    agent, _ = launch_agent()
+    args = agent["ProgramArguments"][2:]
+    port = flag_values(args, switches=("--enable-auth",))["--port"]
+    readme = (REPO / "README.md").read_text()
+    urls = re.findall(r"mcp add .*1mcp.*?(http://\S+)", readme)
+    assert len(urls) == 3
+    assert set(urls) == {f"http://127.0.0.1:{port}/mcp"}

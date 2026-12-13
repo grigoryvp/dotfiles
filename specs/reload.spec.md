@@ -36,15 +36,17 @@ iTerm script: RPC iterm_reload() -> run_in_background(): restart
 - **Changed**: the newest mtime of the script and of the AutoLaunch modules
   it imports (transitively, found with `ast`) is later than its process
   start (`ps -o lstart`, one-second precision). So a change in `workflow.py`
-  restarts both `gm.py` and `sm.py`.
+  restarts both `gm.py` and `sm.py`. A half-written script that doesn't
+  parse counts by its own mtime, so neither the check nor the start of
+  `reload.py` fails on it.
 - **Not running scripts**: one-shot ones like `settings.py` are launched if
   their code changed since `reload.py` started: iTerm runs them together, so
   that's the code they ran. Scripts imported by others are skipped as
   modules, even `split.py`, which also runs as a script.
 - **Notification**: every minute, and right after `iterm reload`, the same
   check posts `iterm.reload.stale` with the changed scripts or retracts it.
-  A script restarted by `iterm reload` counts as running the code it was
-  restarted with: the new process may not be in `ps` yet.
+  A script restarted or launched by `iterm reload` counts as running the
+  code it was started with: the new process may not be in `ps` yet.
 - **Itself**: `reload.py` can't restart itself, as the stop would end the
   restart before the launch; the result and the notification ask to
   restart it by hand.

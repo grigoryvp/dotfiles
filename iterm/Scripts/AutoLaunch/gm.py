@@ -373,7 +373,8 @@ WORKTREES_DIR = Path.home() / "Documents"
 
 
 # Clones are the dirs with .git under ~/git; their worktrees live elsewhere.
-def find_clones(root: Path = CLONES_DIR) -> list[Path]:
+def find_clones(root: Path | None = None) -> list[Path]:
+    root = CLONES_DIR if root is None else root
     if (root / ".git").exists():
         return [root]
     if not root.is_dir():
@@ -651,6 +652,25 @@ def install_command(worktree: Path) -> str | None:
     return " && ".join(commands) or None
 
 
+# iTerm restores tabs after a restart without `user.worktree`, but with
+# their title and directory.
+async def find_restored_tab(
+    windows: list[iterm2.Window], worktree: Path, repo: str
+) -> iterm2.Tab | None:
+    wanted = tab_title(repo, worktree)
+    for window in windows:
+        for tab in window.tabs:
+            if await tab.async_get_variable("user.worktree") is not None:
+                continue
+            title = await tab.async_get_variable("titleOverride") or ""
+            if title != wanted:
+                continue
+            for session in tab.sessions:
+                if await session.async_get_variable("path") == str(worktree):
+                    return tab
+    return None
+
+
 def call_hammerspoon(command: str, **params) -> None:
     body = json.dumps({"command": command, **params}).encode()
     urllib.request.urlopen(HAMMERSPOON_URL, data=body, timeout=5).close()
@@ -678,22 +698,6 @@ async def main(connection):
                 if await tab.async_get_variable("user.worktree") == str(worktree):
                     tabs.append(tab)
         return tabs
-
-    # iTerm restores tabs after a restart without `user.worktree`, but with
-    # their title and directory.
-    async def find_restored_tab(worktree: Path, repo: str) -> iterm2.Tab | None:
-        wanted = tab_title(repo, worktree)
-        for window in app.windows:
-            for tab in window.tabs:
-                if await tab.async_get_variable("user.worktree") is not None:
-                    continue
-                title = await tab.async_get_variable("titleOverride") or ""
-                if title != wanted:
-                    continue
-                for session in tab.sessions:
-                    if await session.async_get_variable("path") == str(worktree):
-                        return tab
-        return None
 
     # Returns the top left session and the top right one; the splits are
     # shift-cmd-d and then cmd-d of the top session.
@@ -876,7 +880,7 @@ async def main(connection):
         # Before removal, while shells still report the directory as theirs.
         tabs = await find_tabs(worktree)
         if not tabs:
-            restored = await find_restored_tab(worktree, clone.name)
+            restored = await find_restored_tab(app.windows, worktree, clone.name)
             tabs = [restored] if restored else []
         args = ["--force"] if force else []
         git = ["git", "-C", str(clone), "worktree", "remove", *args, str(worktree)]
@@ -941,7 +945,7 @@ async def main(connection):
         clone, branch = found
         restored = None
         if not await find_tabs(worktree):
-            restored = await find_restored_tab(worktree, clone.name)
+            restored = await find_restored_tab(app.windows, worktree, clone.name)
         if restored is not None:
             await restored.async_activate()
             await app.async_activate(ignoring_other_apps=True)
@@ -959,9 +963,11 @@ async def main(connection):
         opened = 0
         for worktree in await collect_worktrees():
             path = Path(worktree["path"])
-            if await find_tabs(path):
-                continue
             repo = Path(worktree["project"]).name
+            if await find_tabs(path) or await find_restored_tab(
+                app.windows, path, repo
+            ):
+                continue
             if await create_tab(path, repo, worktree.get("branch")) is None:
                 report(f"failed to open a tab for {path}")
                 continue

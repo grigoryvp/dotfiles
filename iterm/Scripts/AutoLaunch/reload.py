@@ -42,8 +42,13 @@ def scripts() -> list[Path]:
 
 
 def local_imports(path: Path, stems: set[str]) -> set[str]:
+    # A half-written script doesn't parse; only its own mtime counts then.
+    try:
+        tree = ast.parse(path.read_text(), str(path))
+    except SyntaxError:
+        return set()
     found: set[str] = set()
-    for node in ast.walk(ast.parse(path.read_text(), str(path))):
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
@@ -73,14 +78,18 @@ def code_mtimes(paths: list[Path]) -> tuple[dict[str, float], set[str]]:
 # `ps -o lstart=,args=` in the C locale.
 def parse_start_times(output: str, autolaunch: Path) -> dict[str, float]:
     starts: dict[str, float] = {}
+    # Found by its dir, since the path may have spaces, as iTerm's default
+    # "Application Support" one does.
+    prefix = f"{autolaunch}/"
     for line in output.splitlines():
         *date, args = line.split(None, 5)
-        script = Path(args.rsplit(" ", 1)[-1])
-        if len(date) != 5 or script.parent != autolaunch:
+        index = args.find(prefix)
+        name = args[index + len(prefix) :]
+        if len(date) != 5 or index < 0 or "/" in name or not name.endswith(".py"):
             continue
         start = time.mktime(time.strptime(" ".join(date), "%a %b %d %H:%M:%S %Y"))
         # iTerm's wrapper shell and the Python process.
-        starts[script.name] = min(start, starts.get(script.name, start))
+        starts[name] = min(start, starts.get(name, start))
     return starts
 
 
@@ -110,7 +119,8 @@ async def main(connection):
     # iTerm runs the one-shot scripts (settings.py) along with this one, so
     # their current code is what ran last.
     ran, _ = code_mtimes(scripts())
-    # Code of the restarted scripts: a new process may not be in `ps` yet.
+    # Code of the scripts restarted or launched by `iterm reload`: a new
+    # process may not be in `ps` yet.
     restarted: dict[str, float] = {}
 
     async def is_running(script: Path) -> bool:
@@ -214,6 +224,8 @@ async def main(connection):
             if not running:
                 await toggle(path)
                 ran[name] = mtimes[name]
+                # Not only one-shots: e.g. a script added since iTerm started.
+                restarted[name] = mtimes[name]
                 reloaded.append(name)
             # Stopping itself would end this coroutine before the launch.
             elif path == SELF:

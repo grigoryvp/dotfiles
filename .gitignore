@@ -4,3 +4,4 @@ karabiner/assets/
 .secure
 obs/scenes/*
 !obs/scenes/main.json
+__pycache__/

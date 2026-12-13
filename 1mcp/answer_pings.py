@@ -9,6 +9,7 @@ Telegram revokes a session used from two processes at once.
 """
 
 import json
+import os
 import signal
 import subprocess
 import sys
@@ -72,7 +73,11 @@ def main() -> None:
                     child_in.flush()
                 except BrokenPipeError:
                     pass
-    sys.exit(child.wait())
+    out.flush()
+    code = child.wait()
+    # sys.exit would abort on the stdin lock that pump_input holds, and the
+    # exit code would be lost. A signal is reported the way shells do.
+    os._exit(code if code >= 0 else 128 - code)
 
 
 if __name__ == "__main__":

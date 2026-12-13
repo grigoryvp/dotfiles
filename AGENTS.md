@@ -50,10 +50,12 @@ changed behavior come with tests; outdated tests are updated, not deleted
 to make them pass. Tests check behavior of the code, not of mocks.
 
 - Hammerspoon: `hammerspoon/test.lua`, plain Lua with `assert` and a mock
-  of the `hs` API; Hammerspoon doesn't load it.
+  of the `hs` API, runs the tests of each area from `hammerspoon/tests/`;
+  Hammerspoon loads neither.
 - iTerm plugins: pytest in `iterm/tests`, Wox plugins: pytest in
-  `wox/tests`. Not next to the plugins: iTerm runs every file in AutoLaunch
-  and Wox loads every file in its plugins dir.
+  `wox/tests`, MCP Gateway: pytest in `1mcp/tests`. Not next to the
+  plugins: iTerm runs every file in AutoLaunch and Wox loads every file in
+  its plugins dir.
 - Contracts between the parts are tested too: the RPCs that Wox calls exist
   in the iTerm scripts, the commands that iTerm scripts send exist in
   Hammerspoon. A new call across the parts must pass them.

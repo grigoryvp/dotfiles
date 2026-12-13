@@ -327,10 +327,11 @@ below). Dismissing either chooser or a failure does nothing.
   tab variable rather than a session one, so splits share it. If several
   tabs match, the first one is reused and the rest are left alone; `gm rm`
   closes them all. iTerm restores tabs after a restart without user
-  variables, so if no tab matches, `gm go` and `gm rm` fall back to the
-  first tab without `user.worktree` whose title equals the one GM sets and
-  one of whose sessions has `path` equal to the worktree. `gm rm` looks for tabs before removal, while shells still
-  report the directory.
+  variables, so if no tab matches, `gm go`, `gm sync` and `gm rm` fall
+  back to the first tab without `user.worktree` whose title equals the one
+  GM sets and one of whose sessions has `path` equal to the worktree. `gm
+  rm` looks for tabs before removal, while shells still report the
+  directory.
   Opening (done): a new tab in the current window, or a new window if there
   is none, with the profile's initial directory overridden to the worktree.
   `Tab.async_set_title()` sets the title to the repo name, which relies on
@@ -347,14 +348,18 @@ below). Dismissing either chooser or a failure does nothing.
   doubled. Then the window
   and iTerm are activated with `ignoring_other_apps`, since Wox or
   Hammerspoon is frontmost at that point.
-  Splits (done): every tab GM opens, for `gm new` and `gm go` alike, gets
-  the shift-cmd-d layout: a bottom pane of 10 rows. The layout lives in
-  `split_with_bottom_pane()` in `iterm/Scripts/AutoLaunch/split.py`, which
-  `gm.py` imports (the AutoLaunch dir is on `sys.path`) rather than calling
-  its RPC, so GM doesn't depend on that script running. The bottom pane gets
-  the same initial directory as the tab, since the profile's "recycle" mode
-  would depend on the top shell having started. The install command goes to
-  the top pane, which is then focused.
+  Splits (done): every tab GM opens, for `gm new`, `gm go` and `gm sync`
+  alike, gets the shift-cmd-d layout, a bottom pane of 10 rows, and then
+  the top pane is split with cmd-d into a right pane of 80 columns. The
+  layout lives in `split_with_bottom_pane()` and `split_with_right_pane()`
+  in `iterm/Scripts/AutoLaunch/split.py`, which `gm.py` imports (the
+  AutoLaunch dir is on `sys.path`) rather than calling its RPC, so GM
+  doesn't depend on that script running. The new panes get the same initial
+  directory as the tab, since the profile's "recycle" mode would depend on
+  the top shell having started. `gm new` and `gm go` type `claude` into the
+  top left pane and the install command, if any, into the right one,
+  which is then focused; otherwise the top left pane is. `gm sync` types
+  nothing.
   Reuse (done): before opening, all tabs of all windows are searched for
   `user.worktree`; a match is selected with `Tab.async_activate()` instead,
   keeping its title. GM sends nothing to a reused tab, so if the worktree was
@@ -365,8 +370,8 @@ below). Dismissing either chooser or a failure does nothing.
   `poetry install`, `pnpm-lock.yaml` -> `pnpm i`, `package-lock.json` -> `npm
   ci`, `yarn.lock` -> `yarn install`, `bun.lock` -> `bun install`); all
   matches run, joined with `&&`. *Planned*: an optional per-repo override.
-  The command is typed with `async_send_text()` once the tab, its split and
-  its title are set up; if the shell hasn't started by then, it reads the
+  The command is typed with `async_send_text()` once the tab, its splits
+  and its title are set up; if the shell hasn't started by then, it reads the
   command as typeahead. It is typed
   without a newline: the user reviews it and presses Enter. It is typed only
   in a tab GM just opened for a worktree it just created: an existing
@@ -410,7 +415,8 @@ below). Dismissing either chooser or a failure does nothing.
 - **`gm sync`** (done, not tested end to end): RPC `gm_sync()`, no UI. Every
   worktree `gm go` lists without a tab gets one with its splits, as `gm go`
   opens it, but the tabs are not focused one by one: iTerm is activated
-  once at the end if any tab was opened. Existing tabs are left alone. The
+  once at the end if any tab was opened. Existing tabs, restored ones
+  included (see **Tabs**), are left alone. The
   success shows the count, e.g. `gm SYNC: 3 tabs opened`.
 - **`gm rm`** (done): the chooser lists worktrees as `gm go` does. The
   picked path comes back over RPC, so it is removed only if it is a linked

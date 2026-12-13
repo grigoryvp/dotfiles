@@ -1,4 +1,9 @@
+import ast
+import asyncio
 import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
 
 import gm
 
@@ -60,3 +65,56 @@ def test_cache_status(tmp_path, monkeypatch):
     projects = [{"host": "github.com"}, {"host": "github.com"}, {"host": "x.org"}]
     gm.CACHE_PATH.write_text(json.dumps({"projects": projects}))
     assert gm.cache_status()["Projects"] == "github.com: 2, x.org: 1"
+
+
+def test_create_needs_a_valid_name(run_query):
+    results, invoked = run_query(gm, "gm", "create", "-x")
+    assert invoked == []
+    assert results[0].sub_title == "Invalid name"
+    results, invoked = run_query(gm, "gm", "create", "")
+    assert invoked == []
+    assert results[0].sub_title == "Type a name"
+    assert not results[0].actions
+
+
+def test_fetch_needs_a_url(run_query):
+    results, invoked = run_query(gm, "gm", "fetch", "  ")
+    assert invoked == []
+    assert results[0].title == "gm fetch <url>"
+
+
+def test_select_command_changes_query(run_query, monkeypatch):
+    changed = []
+
+    async def change_query(ctx, param) -> None:
+        changed.append(param.query_text)
+
+    monkeypatch.setattr(
+        gm.plugin, "api", SimpleNamespace(change_query=change_query), raising=False
+    )
+    results, _ = run_query(gm, "gm")
+    [merge] = [r for r in results if r.title == "gm merge"]
+    asyncio.run(merge.actions[0].action(None, None))
+    assert changed == ["gm merge "]
+
+
+ITERM_GM = Path(__file__).parents[2] / "iterm" / "Scripts" / "AutoLaunch" / "gm.py"
+
+
+# The expressions the plugin invokes pass the parameters the RPCs take.
+def test_rpc_parameters(run_query):
+    rpcs = {}
+    for node in ast.walk(ast.parse(ITERM_GM.read_text())):
+        if isinstance(node, ast.AsyncFunctionDef) and any(
+            ast.unparse(d) == "iterm2.RPC" for d in node.decorator_list
+        ):
+            rpcs[node.name] = {arg.arg for arg in node.args.args}
+    searches = {"create": "my-repo", "fetch": "github.com/a/b"}
+    invoked = []
+    for name in gm.COMMANDS:
+        if name != "status":
+            invoked += run_query(gm, "gm", name, searches.get(name, ""))[1]
+    assert len(invoked) == len(gm.COMMANDS) - 1
+    for expression in invoked:
+        name, _, args = expression.partition("(")
+        assert rpcs[name] == set(re.findall(r'(\w+): "', args)), expression

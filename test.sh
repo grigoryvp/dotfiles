@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs the tests and linters of Hammerspoon, iTerm and Wox plugins; see
-# AGENTS.md. Exits non-zero on the first failure.
+# Runs the tests and linters of Hammerspoon, iTerm and Wox plugins and the
+# MCP Gateway; see AGENTS.md. Exits non-zero on the first failure.
 set -e
 cd "$(dirname "$0")"
 
@@ -18,16 +18,19 @@ fi
 (cd hammerspoon && lua test.lua >/dev/null)
 
 echo "iterm: pytest"
-py --with pytest --with iterm2 pytest --quiet -p no:cacheprovider iterm/tests
+py --with pytest --with pytest-timeout --with iterm2 pytest --quiet -p no:cacheprovider --timeout 120 iterm/tests
 
 # Separate runs: both have a gm module.
 echo "wox: pytest"
-py --with pytest --with wox-plugin pytest --quiet -p no:cacheprovider wox/tests
+py --with pytest --with pytest-timeout --with wox-plugin pytest --quiet -p no:cacheprovider --timeout 120 wox/tests
+
+echo "1mcp: pytest"
+py --with pytest --with pytest-timeout pytest --quiet -p no:cacheprovider --timeout 120 1mcp/tests
 
 echo "python: ruff"
 # iTerm runs the scripts, so their shebangs need no executable bit.
-ruff check --quiet --extend-ignore EXE001 iterm wox
-ruff format --quiet --check iterm wox
+ruff check --quiet --extend-ignore EXE001 iterm wox 1mcp
+ruff format --quiet --check iterm wox 1mcp
 
 echo "python: mypy"
 # Run from the dirs, so the scripts' imports of each other resolve.
@@ -35,5 +38,6 @@ echo "python: mypy"
   py --with iterm2 --with mypy mypy --ignore-missing-imports *.py)
 (cd wox/plugins/single-file && \
   py --with wox-plugin --with mypy mypy --ignore-missing-imports *.py)
+(cd 1mcp && py --with mypy mypy *.py)
 
 echo "all passed"

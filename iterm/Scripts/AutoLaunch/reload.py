@@ -13,25 +13,32 @@ import iterm2
 
 # In the same AutoLaunch dir, which Python puts on sys.path.
 import workflow
-from workflow import finish_command, report, run_cli, run_command
+from workflow import (
+    finish_command,
+    log,
+    notify,
+    report,
+    retract,
+    run_cli,
+    run_command,
+    run_in_background,
+)
 
 # Not resolved: the Scripts menu and `ps` show the path iTerm launched with.
 SELF = Path(os.path.abspath(__file__))
 AUTOLAUNCH = SELF.parent
-LOG_PATH = Path.home() / ".cache" / "grigoryvp-reload" / "reload.log"
-# The other scripts report through it.
-FIRST = "status.py"
 # iTerm rebuilds the Scripts menu on changes in this folder, but doesn't see
 # those behind its AutoLaunch symlink into dotfiles.
 WATCHED_DIR = Path.home() / "Library" / "Application Support" / "iTerm2" / "Scripts"
 MENU_TIMEOUT_SEC = 5
+CHECK_INTERVAL_SEC = 60
+NOTIFICATION = "iterm.reload.stale"
 STOP_TIMEOUT_SEC = 5
 POLL_SEC = 0.1
 
 
 def scripts() -> list[Path]:
-    paths = [p for p in AUTOLAUNCH.glob("*.py") if not p.name.startswith(".")]
-    return sorted(paths, key=lambda p: (p.name != FIRST, p.name))
+    return sorted(p for p in AUTOLAUNCH.glob("*.py") if not p.name.startswith("."))
 
 
 def local_imports(path: Path, stems: set[str]) -> set[str]:
@@ -81,10 +88,12 @@ async def start_times() -> dict[str, float] | None:
 
 
 async def main(connection):
-    workflow.init(connection, LOG_PATH)
+    workflow.init("reload")
     # iTerm runs the one-shot scripts (settings.py) along with this one, so
     # their current code is what ran last.
     ran, _ = code_mtimes(scripts())
+    # Code of the restarted scripts: a new process may not be in `ps` yet.
+    restarted: dict[str, float] = {}
 
     async def is_running(script: Path) -> bool:
         state = await iterm2.MainMenu.async_get_menu_item_state(connection, str(script))
@@ -125,15 +134,18 @@ async def main(connection):
         await toggle(script)
         return True
 
-    async def reload_now():
+    # Returns the scripts whose code changed, each with whether it runs, and
+    # the code mtimes.
+    async def stale_scripts() -> (
+        tuple[list[tuple[Path, bool]], dict[str, float]] | None
+    ):
         paths = scripts()
         mtimes, imported = code_mtimes(paths)
         starts = await start_times()
         if starts is None:
-            return
+            return None
         await update_menu(paths)
-        reloaded = []
-        manual = []
+        stale = []
         for path in paths:
             name = path.name
             try:
@@ -142,29 +154,69 @@ async def main(connection):
                 report(f"{name}: {error}")
                 continue
             if running:
-                # Missing from `ps` only if it's exiting; a restart is harmless.
-                if mtimes[name] <= starts.get(name, 0):
-                    continue
-                # Stopping itself would end this coroutine before the launch.
-                if path == SELF:
-                    manual.append(name)
-                elif await restart(path):
-                    reloaded.append(name)
+                started = max(starts.get(name, 0), restarted.get(name, 0))
+                if mtimes[name] > started:
+                    stale.append((path, True))
             # Modules aren't scripts, though iTerm runs them too.
             elif name not in imported and mtimes[name] > ran.get(name, 0):
+                stale.append((path, False))
+        return stale, mtimes
+
+    # Posted on every check, so a notification deleted by the user comes back
+    # while the scripts stay stale.
+    async def check_stale():
+        found = await stale_scripts()
+        if found is None:
+            return
+        names = [path.name for path, _ in found[0]]
+        if not names:
+            retract(NOTIFICATION)
+            return
+        text = f"iTerm scripts changed: {', '.join(names)}. Run `iterm reload`"
+        if SELF.name in names:
+            text += f", then restart {SELF.name} by hand"
+        notify(NOTIFICATION, text)
+
+    async def watch_stale():
+        while True:
+            try:
+                await check_stale()
+            # E.g. a half-written script doesn't parse; the loop must go on.
+            except Exception as error:  # noqa: BLE001
+                log(f"stale check failed: {error!r}")
+            await asyncio.sleep(CHECK_INTERVAL_SEC)
+
+    async def reload_now():
+        found = await stale_scripts()
+        if found is None:
+            return
+        stale, mtimes = found
+        reloaded = []
+        manual = []
+        for path, running in stale:
+            name = path.name
+            if not running:
                 await toggle(path)
                 ran[name] = mtimes[name]
+                reloaded.append(name)
+            # Stopping itself would end this coroutine before the launch.
+            elif path == SELF:
+                manual.append(name)
+            elif await restart(path):
+                restarted[name] = mtimes[name]
                 reloaded.append(name)
         parts = [", ".join(reloaded) or "nothing changed"]
         if manual:
             parts.append(f"restart by hand: {', '.join(manual)}")
         await finish_command("; ".join(parts))
+        await check_stale()
 
     @iterm2.RPC
     async def iterm_reload():
         run_command("iterm RELOAD", reload_now())
 
     await iterm_reload.async_register(connection)
+    run_in_background(watch_stale())
 
 
 iterm2.run_forever(main)

@@ -45,7 +45,8 @@ with first-class access to tabs and sessions.
   for the periodic refresh.
 - `gm status` (done): debug info: query fields, plugin Python, whether
   iTerm2, the iTerm script and Hammerspoon are running, project cache age
-  (file mtime), project count per host and the last 5 logged errors.
+  (file mtime), project count per host, harness state and the last 5
+  failed GM tasks (`harness_read`, see `specs/harness.spec.md`).
 
 `gm` with no command lists the commands; selecting one changes the query to
 `gm <command> `. Wox also suggests commands itself from the `Commands`
@@ -219,8 +220,7 @@ below). Dismissing either chooser or a failure does nothing.
   The UI reads the cache and shows it instantly; a refresh runs in the
   background. `gm:showNew()` re-reads the cache on every show (~10ms for
   100 projects); a missing cache shows a single "No projects" row.
-- **Cache location**: `~/.cache/grigoryvp-gm/projects.json`, with the error
-  log (see **Error reporting**) next to it. iTerm gives scripts no data
+- **Cache location**: `~/.cache/grigoryvp-gm/projects.json`. iTerm gives scripts no data
   directory, and the cache is written by the iTerm script but read by
   Hammerspoon and the Wox plugin, so it lives outside all three.
   The prefix avoids clashes with other tools named `gm`. Each part keeps the
@@ -451,31 +451,24 @@ below). Dismissing either chooser or a failure does nothing.
   clones in `~/git`; GM keeps no separate state. Every listing, for `gm new`,
   `gm go`, `gm rm` and `gm merge` alike, runs `git worktree prune` first, so worktrees
   whose directory was deleted by hand don't show up.
-- **Status line** (done): the user's commands write to the window title
-  through `status.py` (`specs/status.spec.md`): progress before steps that
-  can take long or fail on the network (clone, fetch, push, `gh repo
-  create`, `gm refresh`, worktree removal), the command on success and `<command>:
-  <message>` on the first failure. Every command, including future ones,
-  must write its success, so the title confirms that it ran. The command
-  is written with its name in caps, e.g. `gm RM pycon25`, to stand out in
-  the title. The periodic refresh writes nothing, offline it would show an
-  error all the time. RPCs start commands with `run_command()`, which sets
-  a `ContextVar` the command's tasks and their done callback copy, so
-  `report()` marks the running command failed and shows its message with
-  no error plumbing through the steps; later failures are usually
-  consequences and aren't shown. A merge refusal isn't reported and goes to
-  the status line explicitly. Success comes from the step that ends the
-  command, so `gm merge` succeeds in the removal it ends with, and `gm rm`
-  waiting for a confirmation shows nothing.
+- **Tasks** (done): each user's command is a harness task
+  (`specs/harness.spec.md`) through `workflow.py`: progress before steps
+  that can take long or fail on the network (clone, fetch, push, `gh repo
+  create`, `gm refresh`, worktree removal), then success or the first
+  failure. The command is named in caps, e.g. `gm RM pycon25`, to stand
+  out. The periodic refresh is no task: offline it would fail all the
+  time. RPCs start commands with `run_command()`, which sets a
+  `ContextVar` the command's tasks and their done callback copy, so
+  `report()` fails the running command with its message with no error
+  plumbing through the steps; later failures are usually consequences and
+  only go to the log. A merge refusal isn't reported and fails the command
+  explicitly. A command that returns without an outcome succeeds, e.g.
+  `gm rm` waiting for a confirmation.
 - **Error reporting** (done): every failure described above as printed to
   the Script Console goes through `report()` (in `workflow.py`, shared with
-  SM), which prints the message and appends it to
-  `~/.cache/grigoryvp-gm/gm.log` as `<date> <time> <message>`, one entry
-  per line (multi-line stderr, or stdout if stderr is empty, since git
-  merge prints conflicts there, is joined with ` | `), so readers can take
-  the last lines. `gm status` shows the last 5 entries, newest first.
-  `run_in_background()` reports unhandled exceptions of its tasks too, with
-  the traceback in the console only. Hammerspoon's own failures to call iTerm (`osascript` exit code) go to the
-  same file via `gm:_logError()`. Not alerts: a periodic fetch fails every
-  10 minutes while offline. Over 1 MB the iTerm script renames the log to
-  `gm.log.1`, keeping one previous file.
+  SM) to the harness log as one line (multi-line stderr, or stdout if
+  stderr is empty, since git merge prints conflicts there, is joined with
+  ` | `). `run_in_background()` reports unhandled exceptions of its tasks
+  too, with the traceback in the console only. Hammerspoon's own failures
+  to call iTerm (`osascript` exit code) go to the same log via
+  `gm:_logError()`.

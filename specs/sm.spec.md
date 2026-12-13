@@ -15,7 +15,7 @@ Status: `sm sync` and `sm pull` are done, not tested end to end in iTerm.
 ## Components
 
 Same split as GM (`specs/gm.spec.md`), so all workflow logic lives in iTerm
-scripts and reports through the iTerm status line:
+scripts and reports to the harness (`specs/harness.spec.md`):
 
 - **Wox plugin** (`wox/plugins/single-file/sm.py`): `sm` keyword and
   commands, only forwards them.
@@ -25,7 +25,7 @@ scripts and reports through the iTerm status line:
 
 Code shared with GM (`run_in_background()`, `run_command()`, `report()`,
 the log) lives in `iterm/Scripts/AutoLaunch/workflow.py`, imported by both
-the way `split.py` and `status.py` are. iTerm also runs it as a script, so
+the way `split.py` is. iTerm also runs it as a script, so
 its `__main__` does nothing.
 
 ## Commands
@@ -91,10 +91,9 @@ at once (see "iTerm RPCs must return immediately" in `specs/gm.spec.md`).
   Then `git pull --ff-only` with `GIT_TERMINAL_PROMPT=0` and gh as the only
   credential helper, as GM's fetch does. A failed source doesn't stop the
   others, and sync runs after all of them, so the pulled ones are linked.
-- **Status line and errors**: as in GM, through `status.py`: progress
-  before each pull (`git pull grigoryvp-public`), the command in caps on
-  success (`sm PULL`, `sm SYNC`), `<command>: <message>` on the first
-  failure. The log is `~/.cache/grigoryvp-sm/sm.log`, in GM's format.
+- **Tasks and errors**: as in GM, harness tasks named in caps (`sm PULL`,
+  `sm SYNC`) with progress before each pull (`git pull grigoryvp-public`);
+  failures go to the harness log.
 
 ## Open questions
 

@@ -16,8 +16,8 @@
 # - Archive: archives projects on GitHub and GitLab.
 # - Tabs: opens a named tab per worktree, types `claude` and the stack's
 #   dependency install there, and closes it when the worktree is removed.
-# - Status: progress and outcome of the user's commands go to the window
-#   title through status.py.
+# - Status: progress and outcome of the user's commands go to the harness
+#   through workflow.py.
 import asyncio
 import html
 import json
@@ -30,29 +30,25 @@ from urllib.parse import quote, urlsplit
 
 import iterm2
 
-# split.py, status.py and workflow.py are in the same AutoLaunch dir, which
-# Python puts on sys.path.
-import status
+# split.py and workflow.py are in the same AutoLaunch dir, which Python puts
+# on sys.path.
 import workflow
 from split import split_with_bottom_pane, split_with_right_pane
 from workflow import (
+    HAMMERSPOON_URL,
     credential_args,
     fail_command,
     find_cli,
     finish_command,
+    progress,
     report,
     run_cli,
     run_command,
     run_in_background,
 )
 
-# Started by App:startHttpServer() in hammerspoon/main.lua.
-HAMMERSPOON_URL = "http://localhost:2020"
-
 # Written here, read by hammerspoon/gm.lua and wox/plugins/single-file/gm.py.
 CACHE_PATH = Path.home() / ".cache" / "grigoryvp-gm" / "projects.json"
-# Written here and by hammerspoon/gm.lua, read by wox/plugins/single-file/gm.py.
-LOG_PATH = CACHE_PATH.parent / "gm.log"
 
 
 # Hosts not listed here go after them, by name.
@@ -238,7 +234,7 @@ async def has_token(*args: str) -> bool:
     return proc.returncode == 0 and bool(stdout.strip())
 
 
-# Returns the outcome for the status line. A CLI that isn't logged in isn't
+# Returns the outcome for the command's result. A CLI that isn't logged in isn't
 # an error, so it's skipped without reporting.
 async def fetch_host(
     host: str,
@@ -319,7 +315,7 @@ async def ensure_clone(
         report(f"no CLI to clone from {host}")
         return None
     repo.parent.mkdir(parents=True, exist_ok=True)
-    await status.add_log("progress", f"cloning {path}")
+    progress(f"cloning {path}")
     if await run_cli(*args, env=env) is None:
         return None
     return repo
@@ -513,7 +509,7 @@ async def unsaved_work(
         merged_commits = (
             github_merged_commits if host in gh_hosts() else gitlab_merged_commits
         )
-        await status.add_log("progress", f"checking merged requests of {branch}")
+        progress(f"checking merged requests of {branch}")
         merged = await merged_commits(cli, host, "/".join(path), branch)
         if merged is not None and head.strip() in merged:
             unpushed = 0
@@ -538,7 +534,7 @@ async def create_worktree(repo: Path, branch: str, cli: str | None) -> Path | No
         report(f"invalid branch name: {branch}")
         return None
     git = ["git", "-C", str(repo)]
-    await status.add_log("progress", f"fetching {repo.name}")
+    progress(f"fetching {repo.name}")
     if await run_cli(*git, *credential_args(cli), "fetch") is None:
         return None
     # A fresh clone holds the default branch, and git checks out a branch in
@@ -576,7 +572,7 @@ async def update_clone(repo: Path, cli: str | None) -> bool:
         report(f"{changes} uncommitted changes in {repo}")
         return False
     git = ["git", "-C", str(repo)]
-    await status.add_log("progress", f"fetching {repo.name}")
+    progress(f"fetching {repo.name}")
     if await run_cli(*git, *credential_args(cli), "fetch") is None:
         return False
     # Detached, since git checks out a branch in one worktree only.
@@ -610,7 +606,7 @@ async def merge_to_default(
         return f"{changes} uncommitted changes"
     git = ["git", "-C", str(clone)]
     auth = credential_args(cli)
-    await status.add_log("progress", f"fetching {clone.name}")
+    progress(f"fetching {clone.name}")
     if await run_cli(*git, *auth, "fetch") is None:
         return "fetch failed, see gm status"
     default = await run_cli(*git, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
@@ -632,7 +628,7 @@ async def merge_to_default(
         await git_succeeds("-C", str(clone), "merge", "--abort")
         return f"merge into {default} failed, see gm status"
     default_name = default.removeprefix("origin/")
-    await status.add_log("progress", f"pushing {branch} to {default_name}")
+    progress(f"pushing {branch} to {default_name}")
     target = f"HEAD:refs/heads/{default_name}"
     if await run_cli(*git, *auth, "push", "origin", target) is None:
         return "push failed, see gm status"
@@ -661,7 +657,7 @@ def call_hammerspoon(command: str, **params) -> None:
 
 
 async def main(connection):
-    workflow.init(connection, LOG_PATH)
+    workflow.init("gm")
     app = await iterm2.async_get_app(connection)
     gh = find_cli("gh")
     glab = find_cli("glab")
@@ -789,7 +785,7 @@ async def main(connection):
         if not REPO_NAME.fullmatch(name):
             report(f"invalid repo name: {name}")
             return
-        await status.add_log("progress", f"creating {name}")
+        progress(f"creating {name}")
         output = await run_cli(gh, "repo", "create", name, "--private", "--add-readme")
         if output is None:
             return
@@ -827,7 +823,7 @@ async def main(connection):
         if cli is None:
             report(f"no CLI to archive on {host}")
             return
-        await status.add_log("progress", f"archiving {path}")
+        progress(f"archiving {path}")
         fetch: Callable[[str, str], Awaitable[int | None]]
         if cli == gh:
             # Without --yes gh waits for a confirmation it can't read.
@@ -874,8 +870,9 @@ async def main(connection):
                     worktree=str(worktree),
                     reasons=reasons,
                 )
+                await finish_command("waiting for confirmation")
                 return
-        await status.add_log("progress", f"removing {worktree.name}")
+        progress(f"removing {worktree.name}")
         # Before removal, while shells still report the directory as theirs.
         tabs = await find_tabs(worktree)
         if not tabs:
@@ -914,7 +911,7 @@ async def main(connection):
         run_command(f"gm FETCH {parsed[1] if parsed else url}", fetch_project(url))
 
     async def refresh_now():
-        await status.add_log("progress", "refreshing projects")
+        progress("refreshing projects")
         await finish_command(await fetch_projects(gh, glab))
 
     # Called by wox/plugins/single-file/gm.py; no UI, results land in the cache.

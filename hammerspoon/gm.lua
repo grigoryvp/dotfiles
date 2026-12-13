@@ -36,16 +36,11 @@ function gm:_invokeIterm(expression)
 end
 
 
--- Same format as report() in iterm/Scripts/AutoLaunch/gm.py, which also
--- rotates the file
+-- One line, as log() in iterm/Scripts/AutoLaunch/workflow.py writes
 function gm:_logError(message)
   print("ERROR: gm " .. message)
   local entry = message:gsub("%s*\n%s*", " | "):gsub("[ |]+$", "")
-  local log = io.open(self.LOG_PATH, "a")
-  if log then
-    log:write(os.date("%Y-%m-%d %H:%M:%S") .. " " .. entry .. "\n")
-    log:close()
-  end
+  harness:log("gm", entry)
 end
 
 
@@ -59,9 +54,6 @@ end
 -- Written by iterm/Scripts/AutoLaunch/gm.py, read here and by
 -- wox/plugins/single-file/gm.py
 gm.CACHE_PATH = os.getenv("HOME") .. "/.cache/grigoryvp-gm/projects.json"
--- Written here and by iterm/Scripts/AutoLaunch/gm.py, read by
--- wox/plugins/single-file/gm.py
-gm.LOG_PATH = os.getenv("HOME") .. "/.cache/grigoryvp-gm/gm.log"
 
 
 -- Muted to sit next to the chooser's default gray subtext

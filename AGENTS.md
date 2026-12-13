@@ -26,15 +26,17 @@ directories and updates skills with `git pull`. Specified in
 `configure_macos.sh` from `1mcp/` according to `specs/1mcp.spec.md`;
 `1mcp/app_bridge.py` starts and stops desktop apps that serve MCP.
 
-## iTerm Status Bar
-
-Provides a single "status bar" which is displayed via hammerspoon icons. Used
-by other iTerm-based projects to write logs to. Implemented according to
-`specs/status.spec.md` as `iterm/Scripts/AutoLaunch/status.py` plugin.
-
 ## Script Reloader
 
 Restarts the iTerm AutoLaunch scripts whose code changed. Implemented
 according to `specs/reload.spec.md` as Wox plugin
 `wox/plugins/single-file/iterm.py` and iTerm plugin
 `iterm/Scripts/AutoLaunch/reload.py`.
+
+## Harness
+
+Log, tasks and notifications of all workflows, kept by Hammerspoon in
+SQLite and shown next to the notch and in a window under it. Implemented
+according to `specs/harness.spec.md` in `hammerspoon/harness.lua`,
+`hammerspoon/harnessui.lua` and `hammerspoon/harness.html`; iTerm scripts
+write to it through `iterm/Scripts/AutoLaunch/workflow.py`.

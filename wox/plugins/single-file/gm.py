@@ -30,6 +30,7 @@ import json
 import re
 import sys
 import time
+import urllib.request
 from collections import Counter
 from pathlib import Path
 
@@ -63,9 +64,10 @@ COMMANDS = {
 # Written by iterm/Scripts/AutoLaunch/gm.py, read here and by
 # hammerspoon/gm.lua.
 CACHE_PATH = Path.home() / ".cache" / "grigoryvp-gm" / "projects.json"
-# Written by iterm/Scripts/AutoLaunch/gm.py and hammerspoon/gm.lua.
-LOG_PATH = CACHE_PATH.parent / "gm.log"
-LOG_ROWS = 5
+# The harness: started by App:startHttpServer() in hammerspoon/main.lua.
+HAMMERSPOON_URL = "http://localhost:2020"
+HAMMERSPOON_TIMEOUT_SEC = 1
+ERROR_ROWS = 5
 
 # Same as in iterm/Scripts/AutoLaunch/gm.py; also keeps the name free of
 # characters that would need escaping in the iTerm expression.
@@ -85,19 +87,36 @@ def cache_status() -> dict[str, str]:
     }
 
 
-# Pairs rather than a dict: entries from the same second share a time.
-def log_status() -> list[tuple[str, str]]:
+def harness_read() -> dict | None:
+    body = json.dumps({"command": "harness_read"}).encode()
     try:
-        lines = LOG_PATH.read_text().splitlines()[-LOG_ROWS:]
-    except FileNotFoundError:
-        lines = []
-    if not lines:
-        return [("Errors", "none")]
-    # Newest first; each line is "<date> <time> <message>".
-    return [
-        (f"Error at {date} {clock}", message)
-        for date, clock, message in (line.split(" ", 2) for line in reversed(lines))
+        with urllib.request.urlopen(
+            HAMMERSPOON_URL, data=body, timeout=HAMMERSPOON_TIMEOUT_SEC
+        ) as response:
+            return json.loads(response.read())
+    except (OSError, ValueError):
+        return None
+
+
+# Pairs rather than a dict: entries from the same second share a time. The
+# failed GM tasks rather than the log, which has every step.
+def harness_status(state: dict | None) -> list[tuple[str, str]]:
+    if state is None:
+        return [("Harness", "unavailable")]
+    running = sum(1 for t in state["tasks"] if t["state"] == "running")
+    notifications = len(state["notifications"])
+    rows = [("Harness", f"{running} running, {notifications} notifications")]
+    errors = [
+        t for t in state["tasks"] if t["source"] == "gm" and t["state"] == "error"
     ]
+    if not errors:
+        return [*rows, ("Errors", "none")]
+    # Tasks are newest first.
+    for task in errors[:ERROR_ROWS]:
+        clock = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(task["finish_sec"]))
+        title = task.get("title") or task["id"]
+        rows.append((f"Error at {clock}", f"{title}: {task.get('text', '')}"))
+    return rows
 
 
 async def running_status(*pgrep_args: str) -> str:
@@ -116,7 +135,7 @@ def iterm_string(value: str) -> str:
 
 
 # Returns the error text, or None on success. RPCs return before doing their
-# work, so errors in it show up only in iTerm's Script Console.
+# work, so errors in it show up in the harness next to the notch.
 # The expression goes in argv, so it needs no AppleScript escaping.
 async def invoke_iterm(expression: str) -> str | None:
     proc = await asyncio.create_subprocess_exec(
@@ -248,9 +267,10 @@ class GitManager:
             "Hammerspoon": await running_status("-x", "Hammerspoon"),
             **cache_status(),
         }
+        state = await asyncio.to_thread(harness_read)
         return [
             Result(title=value, sub_title=name, icon=ICON)
-            for name, value in [*rows.items(), *log_status()]
+            for name, value in [*rows.items(), *harness_status(state)]
         ]
 
 

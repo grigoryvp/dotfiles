@@ -1,0 +1,222 @@
+<!doctype html>
+<!-- The harness window, see hammerspoon/harnessui.lua -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #000;
+    --line: rgba(255, 255, 255, 0.12);
+    --text: #f2f2f2;
+    --muted: #8a8a8a;
+    --hover: rgba(255, 255, 255, 0.08);
+    --accent: #66b2ff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: transparent;
+    color: var(--text);
+    font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-user-select: none;
+  }
+  #panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 8px 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  button {
+    font: inherit;
+    color: var(--muted);
+    background: none;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 8px;
+    cursor: default;
+  }
+  button:hover { background: var(--hover); color: var(--text); }
+  .tab.active { color: var(--text); background: var(--hover); }
+  .spacer { flex: 1; }
+  main { flex: 1; overflow-y: auto; padding: 4px 0; }
+  .empty { color: var(--muted); padding: 16px; text-align: center; }
+  .item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 8px 6px 12px;
+  }
+  .item:hover { background: var(--hover); }
+  .icon { width: 18px; flex: none; }
+  .body { flex: 1; min-width: 0; }
+  .title { overflow-wrap: anywhere; }
+  .text { color: var(--text); opacity: 0.8; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .close { flex: none; padding: 0 6px; }
+  .log {
+    font: 11px Menlo, monospace;
+    padding: 1px 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    -webkit-user-select: text;
+  }
+  .log .meta { display: inline; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <header>
+    <button class="tab" data-tab="notifications">Notifications</button>
+    <button class="tab" data-tab="tasks">Tasks</button>
+    <button class="tab" data-tab="log">Log</button>
+    <span class="spacer"></span>
+    <button id="console" hidden>Console</button>
+    <button id="clear">Clear</button>
+  </header>
+  <main id="list"></main>
+</div>
+<script>
+  const icons = {running: "⌛", success: "✅", error: "⚠️"};
+  let state = {tasks: [], notifications: [], log: [], now: 0};
+  let tab = "notifications";
+  // Lua time when the state was rendered and JS time then, for ticking
+  let renderedAt = 0;
+
+  function send(message) {
+    window.webkit.messageHandlers.harness.postMessage(message);
+  }
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function nowSec() {
+    return state.now + (Date.now() - renderedAt) / 1000;
+  }
+
+  function duration(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    if (sec < 60) return sec + "s";
+    if (sec < 3600) return Math.floor(sec / 60) + "m " + sec % 60 + "s";
+    if (sec < 86400) return Math.floor(sec / 3600) + "h " + Math.floor(sec % 3600 / 60) + "m";
+    return Math.floor(sec / 86400) + "d " + Math.floor(sec % 86400 / 3600) + "h";
+  }
+
+  function clock(sec) {
+    const date = new Date(sec * 1000);
+    const today = new Date().toDateString() === date.toDateString();
+    const time = date.toLocaleTimeString([], {hour12: false});
+    return today ? time : date.toLocaleDateString() + " " + time;
+  }
+
+  function closeButton(kind, id) {
+    const button = el("button", "close", "✕");
+    button.title = "Delete";
+    button.onclick = () => send({action: "delete", kind, id});
+    return button;
+  }
+
+  function taskMeta(task) {
+    const end = task.state === "running" ? nowSec() : task.finish_sec;
+    return [task.source, clock(task.start_sec), duration(end - task.start_sec)]
+      .filter(Boolean).join(" · ");
+  }
+
+  const renderers = {
+    notifications() {
+      return state.notifications.map(item => {
+        const row = el("div", "item");
+        const body = el("div", "body");
+        body.append(el("div", "title", item.text));
+        body.append(el("div", "meta", item.source + " · " + clock(item.update_sec)));
+        row.append(el("div", "icon", "🔔"), body, closeButton("notification", item.id));
+        return row;
+      });
+    },
+    tasks() {
+      return state.tasks.map(task => {
+        const row = el("div", "item");
+        const body = el("div", "body");
+        body.append(el("div", "title", task.title || task.id));
+        if (task.text) body.append(el("div", "text", task.text));
+        const meta = el("div", "meta", taskMeta(task));
+        if (task.state === "running") meta.dataset.task = task.id;
+        body.append(meta);
+        row.append(el("div", "icon", icons[task.state]), body, closeButton("task", task.id));
+        return row;
+      });
+    },
+    log() {
+      return state.log.map(line => {
+        const row = el("div", "log");
+        row.append(el("span", "meta", clock(line.time) + " " + line.source + " "));
+        row.append(document.createTextNode(line.text));
+        return row;
+      });
+    },
+  };
+
+  const emptyTexts = {
+    notifications: "No notifications",
+    tasks: "No tasks",
+    log: "The log is empty",
+  };
+
+  function draw() {
+    for (const button of document.querySelectorAll(".tab")) {
+      button.classList.toggle("active", button.dataset.tab === tab);
+    }
+    document.getElementById("console").hidden = tab !== "log";
+    const list = document.getElementById("list");
+    const rows = renderers[tab]();
+    list.replaceChildren(...(rows.length ? rows : [el("div", "empty", emptyTexts[tab])]));
+    if (tab === "log") list.scrollTop = list.scrollHeight;
+  }
+
+  // Called by Lua
+  function render(newState) {
+    state = newState;
+    renderedAt = Date.now();
+    draw();
+  }
+
+  function showTab(name) {
+    tab = name;
+    draw();
+  }
+
+  for (const button of document.querySelectorAll(".tab")) {
+    button.onclick = () => {
+      showTab(button.dataset.tab);
+      send({action: "tab", tab});
+    };
+  }
+  document.getElementById("clear").onclick = () => send({action: "clear", kind: tab});
+  document.getElementById("console").onclick = () => send({action: "console"});
+
+  // Only the running tasks' durations change.
+  setInterval(() => {
+    if (tab !== "tasks") return;
+    for (const meta of document.querySelectorAll("[data-task]")) {
+      const task = state.tasks.find(t => t.id === meta.dataset.task);
+      if (task) meta.textContent = taskMeta(task);
+    }
+  }, 1000);
+</script>
+</body>
+</html>

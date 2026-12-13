@@ -1,87 +1,148 @@
 #!/usr/bin/env python3
-# Shared by the workflow scripts (gm.py, sm.py): command status, error
-# reporting and background tasks. Each script runs in its own process, so
-# this module's state is per script.
+# Shared by the workflow scripts (gm.py, sm.py, reload.py): commands as
+# harness tasks, the harness log and notifications (specs/harness.spec.md),
+# error reporting and background tasks. Each script runs in its own
+# process, so this module's state is per script.
 import asyncio
 import contextvars
+import http.client
+import json
 import os
 import shlex
 import shutil
-import time
 import traceback
-from dataclasses import dataclass
+import urllib.request
+import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
-
-import iterm2
-
-# In the same AutoLaunch dir, which Python puts on sys.path.
-import status
 
 # iTerm launched from the Dock may lack Homebrew in PATH.
 HOMEBREW_BIN = "/opt/homebrew/bin"
-LOG_MAX_BYTES = 1024 * 1024
+# Started by App:startHttpServer() in hammerspoon/main.lua.
+HAMMERSPOON_URL = "http://localhost:2020"
+# The harness isn't fault tolerant: a lost write is fine, a slow one would
+# hold the writes queued after it.
+POST_TIMEOUT_SEC = 1
 
-_log_path: Path | None = None
+_source = "iterm"
+_queue: asyncio.Queue[dict] | None = None
 
 
-def init(connection: iterm2.Connection, log_path: Path) -> None:
-    global _log_path
-    _log_path = log_path
-    status.init(connection)
+# Called from the script's main(), with its event loop running.
+def init(source: str) -> None:
+    global _source, _queue
+    _source = source
+    _queue = asyncio.Queue()
+    run_in_background(_post_loop(_queue))
 
 
 def find_cli(name: str) -> str | None:
     return shutil.which(name) or shutil.which(name, path=HOMEBREW_BIN)
 
 
+# One queue keeps the order of a task's start, progress and finish.
+def post(command: str, **fields) -> None:
+    body = {"command": command, **fields}
+    if _queue is None:
+        print(f"harness: {body}")
+        return
+    _queue.put_nowait(body)
+
+
+async def _post_loop(queue: asyncio.Queue[dict]) -> None:
+    while True:
+        body = await queue.get()
+        await asyncio.to_thread(_send, body)
+
+
+def _send(body: dict) -> None:
+    data = json.dumps(body).encode()
+    try:
+        urllib.request.urlopen(
+            HAMMERSPOON_URL, data=data, timeout=POST_TIMEOUT_SEC
+        ).close()
+    # A Hammerspoon reload mid-request breaks HTTP, not only the socket. Not
+    # reported: the report would be posted too.
+    except (OSError, http.client.HTTPException) as error:
+        print(f"harness {body['command']} failed: {error!r}")
+
+
 @dataclass
 class Command:
     name: str
-    failed: bool = False
+    id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    finished: bool = False
 
 
-# The user's command being run. Its failures go to the status line, unlike
-# those of periodic work, which would show an error all the time while
-# offline.
+# The user's command being run. Its failures fail its task, unlike those of
+# periodic work, which only go to the log, so they don't show an error all
+# the time while offline.
 _command: contextvars.ContextVar[Command | None] = contextvars.ContextVar(
     "command", default=None
 )
 
 
-# Only the first failure is shown: later ones are usually its consequences.
+def _post_task(command: Command, name: str, **fields) -> None:
+    post(name, id=command.id, source=_source, title=command.name, **fields)
+
+
+# Only the first outcome counts: later failures are usually consequences of
+# the first one.
+def _finish(command: Command, ok: bool, text: str) -> None:
+    if command.finished:
+        return
+    command.finished = True
+    text = " | ".join(text.splitlines())
+    log(f"{command.name}: {text or 'done'}")
+    _post_task(command, "task_finish", ok=ok, text=text)
+
+
 def fail_command(text: str) -> None:
     command = _command.get()
-    if command is None or command.failed:
-        return
-    command.failed = True
-    run_in_background(status.add_log("error", f"{command.name}: {text}"))
+    if command is not None:
+        _finish(command, False, text)
 
 
 async def finish_command(details: str = "") -> None:
     command = _command.get()
-    if command is not None and not command.failed:
-        text = f"{command.name}: {details}" if details else command.name
-        await status.add_log("success", text)
+    if command is not None:
+        _finish(command, True, details)
 
 
-# Returns the entry as written: one line, so readers can take the last lines.
+def progress(text: str) -> None:
+    command = _command.get()
+    if command is None or command.finished:
+        log(text)
+        return
+    log(f"{command.name}: {text}")
+    _post_task(command, "task_progress", text=text)
+
+
+# Returns the entry as written: one line.
 def log(message: str) -> str:
     print(message)
     entry = " | ".join(message.splitlines())
-    if _log_path is not None:
-        _log_path.parent.mkdir(parents=True, exist_ok=True)
-        if _log_path.exists() and _log_path.stat().st_size > LOG_MAX_BYTES:
-            os.replace(_log_path, _log_path.with_suffix(".log.1"))
-        with _log_path.open("a") as file:
-            file.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {entry}\n")
+    post("log", source=_source, text=entry)
     return entry
 
 
 # Background work has no caller to return errors to, so they go to the
-# Script Console, to a log that the Wox plugin's status shows and to the
-# status line.
+# Script Console and the harness log, and fail the command if one runs.
 def report(message: str) -> None:
-    fail_command(log(message))
+    command = _command.get()
+    if command is None or command.finished:
+        log(message)
+    else:
+        fail_command(message)
+
+
+# Not logged: sources post their conditions on every check.
+def notify(notification_id: str, text: str) -> None:
+    post("notify", id=notification_id, source=_source, text=text)
+
+
+def retract(notification_id: str) -> None:
+    post("retract", id=notification_id)
 
 
 # iTerm suspends an AppleScript `invoke API expression` until the called RPC
@@ -101,20 +162,27 @@ def _finish_background(task: asyncio.Task) -> None:
         report(f"failed: {error!r}")
 
 
-def run_in_background(coro) -> None:
+def run_in_background(coro) -> asyncio.Task:
     task = asyncio.create_task(coro)
     _background.add(task)
     task.add_done_callback(_finish_background)
+    return task
 
 
 def run_command(name: str, coro) -> None:
+    command = Command(name)
     # The task and its done callback copy the current context, so the
     # command is seen by everything it runs, unhandled exceptions included.
-    token = _command.set(Command(name))
+    token = _command.set(command)
     try:
-        run_in_background(coro)
+        _post_task(command, "task_start")
+        log(f"{name}: started")
+        task = run_in_background(coro)
     finally:
         _command.reset(token)
+    # After _finish_background(), so an exception fails the command first. A
+    # command that returns without an outcome succeeds.
+    task.add_done_callback(lambda _: _finish(command, True, ""))
 
 
 async def run_cli(*args: str, env: dict[str, str] | None = None) -> str | None:

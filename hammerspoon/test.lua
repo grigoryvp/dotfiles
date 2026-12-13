@@ -40,6 +40,10 @@ function HsMenubar:returnToMenuBar()
 end
 
 
+function HsMenubar:autosaveName(name)
+end
+
+
 HsEchoRequest = {}
 function HsEchoRequest:new(addr)
   return setmetatable({
@@ -322,6 +326,10 @@ function Hs:new()
     absoluteTime = function()
       return 0
     end,
+    secondsSinceEpoch = function()
+      return 1000
+    end,
+    doAfter = function(delay, handler) end,
     doEvery = function(interval, handler) end,
     usleep = function(interval) end
   }
@@ -451,6 +459,7 @@ require "main"
 require "menuitem"
 require "notch"
 require "helpers"
+require "harness"
 require "netstat"
 require "elgato"
 require "gm"
@@ -514,3 +523,35 @@ found = gm:_filterChoices({{text = "No worktrees", unfiltered = true}}, "x")
 assert(#found == 1)
 found = gm:_filterChoices({{text = "b-go"}, {text = "a-go"}}, "go")
 assert(found[1].text == "b-go" and found[2].text == "a-go")
+
+harness:taskProgress("orphan", "test", nil, "step")
+assert(harness._tasks.orphan.state == "running")
+harness:taskFinish("lost", "test", "gm X", false, "boom")
+assert(harness._tasks.lost.state == "error")
+assert(harness._tasks.lost.title == "gm X")
+harness:taskProgress("lost", "test", nil, "late")
+assert(harness._tasks.lost.state == "error")
+assert(harness._tasks.lost.text == "boom")
+assert(harness:latestTask().id == "lost")
+assert(harness:latestTask(true).id == "orphan")
+harness:clearTasks()
+assert(harness._tasks.orphan and not harness._tasks.lost)
+assert(harness:notify("test.n", "test", "hi"))
+assert(not harness:notify("test.n", "test", "hi"))
+assert(harness:hasNotifications())
+harness:deleteNotification("test.n")
+assert(not harness:hasNotifications())
+harness:log("test", "line")
+assert(#harness:state().log == 1)
+
+harness:taskStart("timer", "test", "T")
+harness._tasks.timer.start_sec = 1000 - 125
+local text, wait = notch:_attention(1000)
+assert(text == "2m" and wait == 55)
+harness._tasks.timer.start_sec = 1000 - 3 * 24 * 60 * 60
+assert(notch:_attention(1000) == "3d")
+harness:taskFinish("timer", "test", nil, true)
+harness:deleteTask("orphan")
+assert(notch:_attention(1000) == nil)
+assert(notch:_taskIcon(1000) == "✅")
+assert(notch:_taskIcon(1000 + 10 * 60) == nil)

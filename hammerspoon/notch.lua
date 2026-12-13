@@ -1,9 +1,8 @@
--- Two "ears" at the sides of the notch, see specs/notch.spec.md. Left: the
--- ping to the router and the time of the iTerm status line progress. Right:
--- the status kind icon and the ping to the internet.
+-- Two "ears" at the sides of the notch, see specs/notch.spec.md. Left:
+-- the ping to the router and what needs attention: the time of a running
+-- harness task or the notifications. Right: the latest task's state icon
+-- and the ping to the internet.
 notch = {
-  _kind = nil,
-  _startSec = nil,
   -- {screen, left, right, height} for each screen with a notch
   _notches = {},
   -- {left, right} canvas pairs, one for each notch
@@ -16,6 +15,8 @@ notch = {
   _graphLen = 0,
   _earWidth = 0,
   _timer = nil,
+  -- Gets whether the left ear was clicked and the point under the notch
+  _onClick = nil,
   _screenWatcher = nil,
   _appWatcher = nil,
 }
@@ -27,16 +28,21 @@ local underNotch = 10
 local cornerRadius = 8
 -- Keeps the notch shape while the app menus need the room
 local narrowWidth = cornerRadius
--- Fits ">1m" in the font below
+-- Fits "59m" in the font below
 local textWidth = 24
 -- Keeps the graph off the rounded corner
 local outerPad = 6
 local gap = 4
 local graphHeight = 20
-local icons = {progress = "⌛", success = "✅", error = "⚠️"}
--- Same timings as the window title, see specs/status.spec.md
-local progressTickSec = 60
+local icons = {running = "⌛", success = "✅", error = "⚠️"}
+local notificationIcon = "🔔"
 local resultExpirySec = 10 * 60
+-- Seconds, then minutes, hours and days, so the time fits the ear
+local timerUnits = {
+  {size = 60, suffix = "m", limit = 60 * 60},
+  {size = 60 * 60, suffix = "h", limit = 24 * 60 * 60},
+  {size = 24 * 60 * 60, suffix = "d", limit = math.huge},
+}
 
 -- Hammerspoon has no API for the notch: the menu bar areas at its sides
 -- are only in NSScreen.
@@ -84,14 +90,6 @@ function notch:_findNotches()
 end
 
 
-function notch:openConsole()
-  local iterm = hs.application.get("iTerm2")
-  if not iterm then return end
-  iterm:activate()
-  iterm:selectMenuItem({"Scripts", "Manage", "Console"})
-end
-
-
 -- X of the text and of the graph in an ear canvas. The text is next to the
 -- notch: there is no status most of the time, and the empty part then
 -- looks like the notch itself.
@@ -105,7 +103,7 @@ end
 
 
 -- Elements: 1 is the background, 2 the text, the rest the graph
-function notch:_newEar(frame, isLeft)
+function notch:_newEar(frame, isLeft, area)
   local canvas = hs.canvas.new(frame)
   -- macOS moves a window of a lower level down out of the menu bar
   canvas:level(hs.canvas.windowLevels.mainMenu + 1)
@@ -132,8 +130,12 @@ function notch:_newEar(frame, isLeft)
   })
   canvas:canvasMouseEvents(true)
   canvas:mouseCallback(function(_, message)
-    if message == "mouseDown" then
-      self:openConsole()
+    if message == "mouseDown" and self._onClick then
+      self._onClick(isLeft, {
+        x = (area.left + area.right) / 2,
+        y = area.screen:fullFrame().y + area.height,
+        screen = area.screen,
+      })
     end
   end)
   menuitem.showUnlessFullscreen(canvas)
@@ -161,13 +163,13 @@ function notch:_createEars()
         y = y,
         w = leftWidth + underNotch,
         h = area.height,
-      }, true),
+      }, true, area),
       right = self:_newEar({
         x = area.right - underNotch,
         y = y,
         w = rightWidth + underNotch,
         h = area.height,
-      }, false),
+      }, false, area),
       height = area.height,
       -- See menuitem.updateGraph(): the background and the text go first
       leftDrawn = {base = 2, count = 2},
@@ -225,23 +227,45 @@ function notch:_checkMenus(app)
 end
 
 
--- The status icon, its time and the seconds until they change, nil if they
--- don't; nothing while idle
-function notch:_texts()
-  if not self._kind then return nil end
-  local age = hs.timer.secondsSinceEpoch() - self._startSec
-  if self._kind == "progress" then
-    if age < progressTickSec then
-      return icons.progress, tostring(math.floor(age)), 1 - age % 1
+-- The text and the seconds until it changes
+local function timerText(age)
+  if age < 60 then
+    return tostring(math.floor(age)), 1 - age % 1
+  end
+  for _, unit in ipairs(timerUnits) do
+    if age < unit.limit then
+      return math.floor(age / unit.size) .. unit.suffix,
+        unit.size - age % unit.size
     end
-    -- Stays until the next status
-    return icons.progress, ">1m", nil
   end
-  if age < resultExpirySec then
-    return icons[self._kind], "", resultExpirySec - age
+end
+
+
+-- The time of the latest running task, so a ticking timer means that
+-- something runs, else the notifications icon. Also returns the seconds
+-- until it changes, nil if it doesn't.
+function notch:_attention(now)
+  local task = harness:latestTask(true)
+  if task then
+    return timerText(now - task.start_sec)
   end
-  self._kind = nil
+  if harness:hasNotifications() then
+    return notificationIcon
+  end
   return nil
+end
+
+
+-- The latest task's state icon and the seconds until it expires
+function notch:_taskIcon(now)
+  local task = harness:latestTask()
+  if not task then return nil end
+  if task.state == "running" then
+    return icons.running
+  end
+  local left = task.finish_sec + resultExpirySec - now
+  if left <= 0 then return nil end
+  return icons[task.state], left
 end
 
 
@@ -260,18 +284,21 @@ function notch:_render()
     self._timer:stop()
     self._timer = nil
   end
-  local icon, time, wait = self:_texts()
+  local now = hs.timer.secondsSinceEpoch()
+  local attention, attentionWait = self:_attention(now)
+  local icon, iconWait = self:_taskIcon(now)
   if #self._ears == 0 then
     self:_createEars()
   end
   -- Idle ears stay, empty, as do narrowed ones
-  if self._narrow.left then time = nil end
+  if self._narrow.left then attention = nil end
   if self._narrow.right then icon = nil end
   for _, pair in ipairs(self._ears) do
-    pair.left[2].text = styled(time or "")
+    pair.left[2].text = styled(attention or "")
     pair.right[2].text = styled(icon or "")
   end
-  if wait then
+  local wait = math.min(attentionWait or math.huge, iconWait or math.huge)
+  if wait < math.huge then
     self._timer = hs.timer.doAfter(wait, function()
       self:_render()
     end)
@@ -305,23 +332,15 @@ function notch:hasNotch()
 end
 
 
--- The status icon and its time, both nil while idle; the time is "" for
--- results
+-- The texts of the left and the right ear, nil while idle
 function notch:statusTexts()
-  local icon, time = self:_texts()
-  return icon, time
+  local now = hs.timer.secondsSinceEpoch()
+  return (self:_attention(now)), (self:_taskIcon(now))
 end
 
 
--- "kind" is one of status.py kinds: progress, success or error
-function notch:setStatus(kind)
-  if not icons[kind] then
-    return false
-  end
-  self._kind = kind
-  self._startSec = hs.timer.secondsSinceEpoch()
-  self:_render()
-  return true
+function notch:setClickCallback(fn)
+  self._onClick = fn
 end
 
 
@@ -332,6 +351,9 @@ function notch:start(graphLen)
   self._earWidth = outerPad + textWidth + gap + graphWidth + gap
   self:_findNotches()
   self:_render()
+  harness:onChange(function(kind)
+    if kind ~= "log" then self:_render() end
+  end)
   self:_checkMenus(hs.application.frontmostApplication())
   self._screenWatcher = hs.screen.watcher.new(function()
     self:_deleteEars()

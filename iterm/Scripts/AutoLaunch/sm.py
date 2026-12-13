@@ -10,15 +10,14 @@ from pathlib import Path
 
 import iterm2
 
-# status.py and workflow.py are in the same AutoLaunch dir, which Python puts
-# on sys.path.
-import status
+# In the same AutoLaunch dir, which Python puts on sys.path.
 import workflow
 from workflow import (
     credential_args,
     find_cli,
     finish_command,
     log,
+    progress,
     report,
     run_command,
 )
@@ -29,7 +28,6 @@ AGENT_DIRS = [
     # Codex, experimental.
     Path.home() / ".agents" / "skills",
 ]
-LOG_PATH = Path.home() / ".cache" / "grigoryvp-sm" / "sm.log"
 
 # A pull runs new code in the agents, so only the user's own repos are pulled.
 OWN_REMOTE = re.compile(
@@ -141,7 +139,7 @@ async def pull(source: Path, gh: str | None) -> bool | None:
     if not OWN_REMOTE.fullmatch(url.removesuffix(".git")):
         report(f"{source.name}: {url} is not on github.com/grigoryvp")
         return False
-    await status.add_log("progress", f"git pull {source.name}")
+    progress(f"git pull {source.name}")
     ok, output = await git(source, *credential_args(gh), "pull", "--ff-only")
     if not ok:
         report(f"{source.name}: git pull failed: {output}")
@@ -161,7 +159,7 @@ async def pull_all(gh: str | None) -> str:
 
 
 async def main(connection):
-    workflow.init(connection, LOG_PATH)
+    workflow.init("sm")
     gh = find_cli("gh")
     print(f"gh: {gh}")
 

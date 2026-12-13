@@ -266,8 +266,11 @@ function menuitem:new(createRight)
     -- Without a notch, see setNetGraphs()
     _inetItem = GraphItem.new("inet"),
     _routerItem = GraphItem.new("router"),
-    _statusItem = TextItem.new("status"),
-    _status = nil,
+    -- Without a notch, see notch:statusTexts()
+    _taskItem = TextItem.new("task"),
+    _task = nil,
+    _attentionItem = TextItem.new("attention"),
+    _attention = nil,
     _prefixItem = TextItem.new("prefix"),
     _prefix = nil,
     _suffix = nil,
@@ -330,7 +333,8 @@ function menuitem:update()
     self._shownSuffix = self._suffix
   end
   self._prefixItem:show(self._prefix)
-  self._statusItem:show(self._status)
+  self._taskItem:show(self._task)
+  self._attentionItem:show(self._attention)
   self._cpuItem:update()
   self._inetItem:update()
   self._routerItem:update()
@@ -509,15 +513,34 @@ function menuitem:setNetGraphs(router_data, inet_data, max_len)
 end
 
 
--- The iTerm status line state left of the ping graphs, see setNetGraphs();
--- nil hides it
-function menuitem:setStatus(text)
-  self._status = text
+-- The ear texts left of the ping graphs, see setNetGraphs(); nil hides
+-- them
+function menuitem:setTask(text)
+  self._task = text
 end
 
 
-function menuitem:setStatusClickCallback(fn)
-  self._statusItem._item:setClickCallback(fn)
+function menuitem:setAttention(text)
+  self._attention = text
+end
+
+
+-- "fn" gets the point under the item, as notch:setClickCallback() does
+local function setAnchoredClick(item, fn)
+  item:setClickCallback(function()
+    local f = item:frame()
+    fn({x = f.x + f.w / 2, y = f.y + f.h, screen = hs.mouse.getCurrentScreen()})
+  end)
+end
+
+
+function menuitem:setTaskClickCallback(fn)
+  setAnchoredClick(self._taskItem._item, fn)
+end
+
+
+function menuitem:setAttentionClickCallback(fn)
+  setAnchoredClick(self._attentionItem._item, fn)
 end
 
 

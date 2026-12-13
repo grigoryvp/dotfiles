@@ -1,12 +1,12 @@
 # Notch Status
 
-The state of the iTerm status line (`specs/status.spec.md`) and the ping
-graphs next to the notch of the built-in display: a command started from
-Wox (e.g. `gm merge`) shows its progress and result there, and a click
-opens the iTerm Script Console with the full log.
+The harness state (`specs/harness.spec.md`) and the ping graphs next to
+the notch of the built-in display: a command started from Wox (e.g. `gm
+merge`) shows its progress and result there, notifications show an icon,
+and a click opens the harness window.
 
-Why: with the Minimal iTerm theme the window has no title bar, so the
-status line in the window title is not visible anymore. The menu bar tint
+Why: always visible, unlike an iTerm window title, which the Minimal theme
+hides. The menu bar tint
 (Menu Bar Tint, set up by `configure_macos.sh`) makes the black notch
 visible, so drawing at its sides looks like part of the notch, like Boring
 Notch does.
@@ -15,38 +15,15 @@ Status: done.
 
 ## Components
 
-- **iTerm script** (`iterm/Scripts/AutoLaunch/status.py`): stays the single
-  owner of the status state and also reports every change of it to
-  Hammerspoon.
-- **Hammerspoon module** (`hammerspoon/notch.lua`): draws the indicator,
-  ticks the elapsed time, expires results and handles the click.
+- **Hammerspoon module** (`hammerspoon/notch.lua`): draws the ears from
+  the harness state, redrawn on its changes, ticks the elapsed time,
+  expires results and passes the clicks to `init.lua`, which opens the
+  harness window.
 - **Hammerspoon app** (`hammerspoon/main.lua`): passes the ping graphs to
   the ears on every heartbeat (0.2 s), as it draws its menu bar item; they
   are drawn by `menuitem.graphElements()`, shared with that item. The item
   keeps only the CPU graph and the battery, unless there is no notch: see
   Without the notch.
-
-## Call chain
-
-```
-gm.py: await add_log("progress", "git push test-project")
-status.py: RPC status_add() -> state -> render loop
-  -> window titles, as before
-  -> HTTP POST localhost:2020
-       {"command": "notch_status", "kind": "progress",
-        "text": "git push test-project"}
-Hammerspoon: App:startHttpServer() -> notch:setStatus(kind, text)
-  -> redraws the ears, starts its own ticking and expiry timers
-```
-
-`status.py` posts only new entries, not every tick: Hammerspoon keeps the
-time of the entry and redraws by its own timer. The posts run in a loop of
-their own, next to the render loop, so a slow or missing Hammerspoon
-doesn't hold the titles back, while the posts keep the order of the
-entries. Each post has a 1 s timeout; its error is printed to the Script
-Console and swallowed, as `add_log()` does. Hammerspoon ignores `text`
-for now. A Hammerspoon reload loses the entry: the ears stay empty until the
-next one.
 
 ## Geometry
 
@@ -105,48 +82,44 @@ status most of the time, and the empty part then looks like the notch
 itself. The ping to the internet and the status icon matter more, so they
 are on the right.
 
-- **Left ear**: the ping graph to the router, as it was in the menu bar
-  item, and the elapsed time of a progress entry in seconds (`12`), `>1m`
-  after the first minute, as in the title; empty for results.
-- **Right ear**: the ping graph to the internet and the kind icon, the
-  same as in the title: ⌛ progress, ✅ success, ⚠️ error.
-- **Idle**: no entry or an expired one: the ears stay with the graphs and
-  without the status.
+- **Left ear**: the ping graph to the router and what needs attention:
+  the elapsed time of the latest started running task, so a ticking timer
+  means that something runs (seconds, then `1m`, `1h`, `1d`, ticking once
+  per unit to save battery); without running tasks 🔔 if there are
+  notifications.
+- **Right ear**: the ping graph to the internet and the state icon of the
+  latest started task: ⌛ running, ✅ success, ⚠️ error.
+- **Idle**: no tasks or notifications, or an expired result: the ears stay
+  with the graphs only.
 - **Narrowed**: neither status nor graph.
-- **Expiry and ticking**: the same rules as the title (see Behavior in
-  `specs/status.spec.md`): results expire after 10 minutes, progress never;
-  ticking every second during the first minute only, to save battery.
-- **Status text**: not shown, there is no room. It is in the window title and in
-  the Script Console. Menlo 12, white, centered; emoji as in the title.
+- **Expiry**: a result disappears from the right ear 10 minutes after the
+  task finished; it stays in the harness window.
+- **Texts**: task texts are not shown, there is no room; they are in the
+  harness window. Menlo 12, white, centered.
 
 ## Without the notch
 
 When no screen has a notch, e.g. a MacBook without one, or the geometry
 can't be read, there are no ears, and their content goes into the menu bar
 on the left of the CPU graph, from right to left: the ping graph to the
-internet, the one to the router, the kind icon and the elapsed time, then
-the message notifications and the timer, as before.
+internet, the one to the router, the task icon, the attention text (time
+or 🔔), then the message notifications and the timer, as before.
 
-- **Items**: each graph is a separate menu bar item drawn like the CPU
-  graph; the icon and the time are one item with the title `12 ⌛`, or just
-  the icon for results. Without a status the item is hidden.
-- **Same rules**: the icon, the time, ticking and expiry are those of the
-  ears.
-- **Click**: on the status item opens the Script Console, as on the ears;
-  the graph items open the menu, as the CPU graph does.
+- **Items**: each graph and each ear text is a separate menu bar item; a
+  text item is hidden while empty.
+- **Same rules**: the texts, ticking and expiry are those of the ears.
+- **Click**: on the text items opens the harness window as on the ears, at
+  the item; the graph items open the menu, as the CPU graph does.
 - **Switch**: checked on every heartbeat, so connecting or disconnecting a
   screen with a notch moves the content between the ears and the menu bar.
 
 ## Click
 
-A click on either ear opens the iTerm Script Console: iTerm is activated
-and Scripts > Manage > Console is selected with
-`hs.application:selectMenuItem()`. The ears are `hs.canvas` objects with
-mouse events enabled for this.
+A click on the left ear opens the harness window on Notifications, on the
+right one on Tasks (`specs/harness.spec.md`). The ears are `hs.canvas`
+objects with mouse events enabled for this.
 
 ## Open questions
 
 - Emoji or drawn icons: emoji are colored and may look foreign next to the
   black notch; a drawn spinner would show progress without the time.
-- Whether to keep the status in the window title at all with the Minimal
-  theme, or to leave only the notch.

@@ -3,15 +3,15 @@
 Restarts the iTerm AutoLaunch scripts whose code changed after they started,
 so an edited `gm.py` doesn't keep running its old code until iTerm restarts.
 
-Status: `iterm reload` is done. A notification about changed scripts is
-*planned*.
+Status: `iterm reload` and the notification about changed scripts are
+done.
 
 ## Components
 
 - **Wox plugin** (`wox/plugins/single-file/iterm.py`): `iterm` keyword and
   commands, only forwards them, as GM's does.
 - **iTerm script** (`iterm/Scripts/AutoLaunch/reload.py`): all logic,
-  reports through `status.py` like GM.
+  reports to the harness (`specs/harness.spec.md`) like GM.
 
 ## Call chain
 
@@ -40,7 +40,11 @@ iTerm script: RPC iterm_reload() -> run_in_background(): restart
 - **Not running scripts**: one-shot ones like `settings.py` are launched if
   their code changed since `reload.py` started: iTerm runs them together, so
   that's the code they ran. Scripts imported by others are skipped as
-  modules, even `status.py` and `split.py`, which also run as scripts.
-- **Order**: `status.py` first, since the others report through it.
+  modules, even `split.py`, which also runs as a script.
+- **Notification**: every minute, and right after `iterm reload`, the same
+  check posts `iterm.reload.stale` with the changed scripts or retracts it.
+  A script restarted by `iterm reload` counts as running the code it was
+  restarted with: the new process may not be in `ps` yet.
 - **Itself**: `reload.py` can't restart itself, as the stop would end the
-  restart before the launch; the status line asks to restart it by hand.
+  restart before the launch; the result and the notification ask to
+  restart it by hand.

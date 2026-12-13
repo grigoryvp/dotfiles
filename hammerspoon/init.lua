@@ -9,6 +9,7 @@ require "hs.ipc"
 hs.window.animationDuration = 0
 
 function onReadlinkExit(exitCode, stdOut, _)
+  local loadSec = os.time()
   if exitCode ~= 0 or not stdOut then
     return print("ERROR: init.lua is not a link within ~/.hammerspoon")
   end
@@ -17,6 +18,8 @@ function onReadlinkExit(exitCode, stdOut, _)
   package.path = package.path .. ";" .. srcDir .. "?.lua"
 
   require "helpers"
+  require "harness"
+  require "harnessui"
   require "netstat"
   require "elgato"
   require "menuitem"
@@ -26,9 +29,20 @@ function onReadlinkExit(exitCode, stdOut, _)
   require "usage"
 
   -- The subscriptions go right of the battery
+  harness:start(os.getenv("HOME") .. "/.cache/grigoryvp-harness/harness.db")
   app = App:new(function() usage:createItem() end)
   notch:start(app.maxIcmpHistory)
-  app.menuItem:setStatusClickCallback(function() notch:openConsole() end)
+  harness:startStaleCheck(srcDir, loadSec)
+  harnessui:start(srcDir)
+  notch:setClickCallback(function(isLeft, anchor)
+    harnessui:toggle(isLeft and "notifications" or "tasks", anchor)
+  end)
+  app.menuItem:setAttentionClickCallback(function(anchor)
+    harnessui:toggle("notifications", anchor)
+  end)
+  app.menuItem:setTaskClickCallback(function(anchor)
+    harnessui:toggle("tasks", anchor)
+  end)
   app:setSrcDir(srcDir)
   usage:start(srcDir)
   app:registerMouse()

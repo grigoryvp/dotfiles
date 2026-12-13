@@ -188,6 +188,81 @@ function App:startApplicationWatcher()
 end
 
 
+local function isString(v)
+  return type(v) == "string"
+end
+
+
+local function isOptString(v)
+  return v == nil or type(v) == "string"
+end
+
+
+local ok = {"", 200, {}}
+
+
+-- See specs/harness.spec.md. Each returns the HTTP response.
+harnessCommands = {
+  log = function(json)
+    if not isString(json.source) or not isString(json.text) then
+      return "log without source or text", 400, {}
+    end
+    harness:log(json.source, json.text)
+    return table.unpack(ok)
+  end,
+
+  task_start = function(json)
+    if not isString(json.id) or not isString(json.source)
+      or not isOptString(json.title) or not isOptString(json.text) then
+      return "task_start without id or source", 400, {}
+    end
+    harness:taskStart(json.id, json.source, json.title, json.text)
+    return table.unpack(ok)
+  end,
+
+  task_progress = function(json)
+    if not isString(json.id) or not isString(json.source)
+      or not isOptString(json.title) or not isString(json.text) then
+      return "task_progress without id, source or text", 400, {}
+    end
+    harness:taskProgress(json.id, json.source, json.title, json.text)
+    return table.unpack(ok)
+  end,
+
+  task_finish = function(json)
+    if not isString(json.id) or not isString(json.source)
+      or not isOptString(json.title) or type(json.ok) ~= "boolean"
+      or not isOptString(json.text) then
+      return "task_finish without id, source or ok", 400, {}
+    end
+    harness:taskFinish(json.id, json.source, json.title, json.ok, json.text)
+    return table.unpack(ok)
+  end,
+
+  notify = function(json)
+    if not isString(json.id) or not isString(json.source)
+      or not isString(json.text) then
+      return "notify without id, source or text", 400, {}
+    end
+    harness:notify(json.id, json.source, json.text)
+    return table.unpack(ok)
+  end,
+
+  retract = function(json)
+    if not isString(json.id) then
+      return "retract without id", 400, {}
+    end
+    harness:deleteNotification(json.id)
+    return table.unpack(ok)
+  end,
+
+  harness_read = function()
+    local headers = {["Content-Type"] = "application/json"}
+    return hs.json.encode(harness:state()), 200, headers
+  end,
+}
+
+
 function App:startHttpServer()
   self.httpServer = hs.httpserver.new()
   self.httpServer:setInterface("localhost")
@@ -197,6 +272,9 @@ function App:startHttpServer()
       return "json body not found", 400, {}
     end
     local json = hs.json.decode(body)
+    if type(json) ~= "table" then
+      return "invalid json body", 400, {}
+    end
     if json.command == "switch_app" then
 
       if json.app_index then
@@ -598,11 +676,8 @@ function App:startHttpServer()
       gm:showMergeFailed(json.worktree, json.reason)
       return "", 200, {}
 
-    elseif json.command == "notch_status" then
-      if not notch:setStatus(json.kind) then
-        return "notch_status with unknown kind", 400, {}
-      end
-      return "", 200, {}
+    elseif harnessCommands[json.command] then
+      return harnessCommands[json.command](json)
 
     elseif json.command == "gm_rm_confirm" then
       if type(json.worktree) ~= "string" or type(json.reasons) ~= "string" then
@@ -1554,15 +1629,13 @@ function App:onHeartbeat()
     -- The ping graphs and the status are next to the notch
     notch:setGraphs(routerGraph, inetGraph)
     self.menuItem:setNetGraphs(nil, nil)
-    self.menuItem:setStatus(nil)
+    self.menuItem:setAttention(nil)
+    self.menuItem:setTask(nil)
   else
     self.menuItem:setNetGraphs(routerGraph, inetGraph, self.maxIcmpHistory)
-    local icon, time = notch:statusTexts()
-    if icon and time ~= "" then
-      self.menuItem:setStatus(time .. " " .. icon)
-    else
-      self.menuItem:setStatus(icon)
-    end
+    local attention, task = notch:statusTexts()
+    self.menuItem:setAttention(attention)
+    self.menuItem:setTask(task)
   end
   -- Negative spacers cut the transparent left margin of the emoji, so
   -- the gap to the item on the left is the same as between other items

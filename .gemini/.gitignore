@@ -9,7 +9,7 @@
 /antigravity-cli/builtin/
 /antigravity-cli/cache/
 /antigravity-cli/cli.log
-/antigravity-cli/conversation_summaries.db
+/antigravity-cli/conversation_summaries.db*
 /antigravity-cli/conversations/
 /antigravity-cli/crashes/
 /antigravity-cli/history.jsonl

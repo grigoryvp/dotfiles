@@ -12,6 +12,7 @@
 #   "Commands": [
 #     {"Command": "new", "Description": "Create a worktree and its iTerm tab"},
 #     {"Command": "create", "Description": "Create a private repo and its worktree"},
+#     {"Command": "fetch", "Description": "Clone a repo by URL into ~/git"},
 #     {"Command": "rm", "Description": "Remove a worktree and its iTerm tab"},
 #     {"Command": "merge", "Description": "Merge a worktree into the default branch and remove it"},
 #     {"Command": "go", "Description": "Switch to a worktree's iTerm tab"},
@@ -49,6 +50,7 @@ ICON = WoxImage.new_emoji("🌳")
 COMMANDS = {
     "new": "Create a worktree and its iTerm tab",
     "create": "Create a private repo and its worktree",
+    "fetch": "Clone a repo by URL into ~/git",
     "rm": "Remove a worktree and its iTerm tab",
     "merge": "Merge a worktree into the default branch and remove it",
     "go": "Switch to a worktree's iTerm tab",
@@ -107,6 +109,12 @@ async def running_status(*pgrep_args: str) -> str:
     return "running" if await proc.wait() == 0 else "not running"
 
 
+# String literal for an iTerm expression, where a backslash also starts
+# \(...) interpolation.
+def iterm_string(value: str) -> str:
+    return '"' + re.sub(r'([\\"])', r"\\\1", value) + '"'
+
+
 # Returns the error text, or None on success. RPCs return before doing their
 # work, so errors in it show up only in iTerm's Script Console.
 # The expression goes in argv, so it needs no AppleScript escaping.
@@ -139,6 +147,8 @@ class GitManager:
             results = [self.rpc_result("new", "Open the project picker")]
         elif query.command == "create":
             results = [self.create_result(query.search.strip())]
+        elif query.command == "fetch":
+            results = [self.fetch_result(query.search.strip())]
         elif query.command == "go":
             results = [self.rpc_result("go", "Open the worktree picker")]
         elif query.command == "sync":
@@ -209,6 +219,23 @@ class GitManager:
             sub_title="Create a private GitHub repo with a README, branch new",
             icon=ICON,
             actions=[ResultAction(name="Create", action=run)],
+        )
+
+    # The iTerm script parses the URL and reports what it can't clone.
+    def fetch_result(self, url: str) -> Result:
+        if not url:
+            return Result(title="gm fetch <url>", sub_title="Type a URL", icon=ICON)
+
+        async def run(ctx: Context, _: ActionContext) -> None:
+            error = await invoke_iterm(f"gm_fetch(url: {iterm_string(url)})")
+            if error:
+                await self.api.notify(ctx, f"gm fetch: {error}")
+
+        return Result(
+            title=f"gm fetch {url}",
+            sub_title="Clone into ~/git without a worktree",
+            icon=ICON,
+            actions=[ResultAction(name="Fetch", action=run)],
         )
 
     async def status(self, query: Query) -> list[Result]:

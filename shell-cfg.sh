@@ -271,6 +271,7 @@ alias cdd="cd ${HOME}/Documents"
 alias cdx="cd ${HOME}/.xi"
 alias cdc="cd ${HHOME}/dotfiles"
 alias cds="cd ${HHOME}/skills"
+alias cdg="cd ${HHOME}/git"
 alias cdhh="cd ${HHOME}"
 
 # Wox keeps settings in SQLite; sync only the rows listed here via

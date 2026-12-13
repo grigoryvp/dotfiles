@@ -5,7 +5,7 @@ task. Repositories are cloned once into `~/git`, each task gets a worktree in
 `~/Documents`, a named iTerm tab and its runtime dependencies installed.
 
 Status: `gm new`, `gm create`, `gm go`, `gm rm`, `gm merge` and `gm
-refresh` work end to end. Everything marked *planned* is not implemented yet.
+refresh` work end to end, `gm fetch` is not tested end to end. Everything marked *planned* is not implemented yet.
 
 ## Components
 
@@ -30,6 +30,8 @@ with first-class access to tabs and sessions.
   tab, and installs dependencies there.
 - `gm create <name>` (done): creates a private GitHub repo and continues
   as `gm new` with branch `new`.
+- `gm fetch <url>` (done, not tested end to end): clones a repo into
+  `~/git` only, to read its code before (or instead of) `gm new`.
 - `gm rm` (done): removes a worktree and closes its tab.
 - `gm merge` (done): merges a worktree's branch into the default one,
   pushes it, then removes the worktree as `gm rm` does.
@@ -74,6 +76,9 @@ Wox (gm create <name>, Enter)
   -> osascript: invoke API expression "gm_create(name: \"<name>\")"
 iTerm script: RPC gm_create(name) -> gh repo create, then as gm_new_done()
 ```
+
+`gm fetch` is the same with `gm_fetch(url: "<url>")`; the URL is passed as
+typed and parsed by the iTerm script.
 
 `gm go` follows the same chain with `gm_go()`, except that the iTerm script
 first collects the worktrees and passes them in the HTTP request, since the
@@ -284,8 +289,8 @@ below). Dismissing either chooser or a failure does nothing.
   `repo clone` has no `--hostname`, the host goes in `GH_HOST` and
   `GITLAB_HOST`, each CLI reading only its own. A
   failure prints the CLI's stderr to the Script Console. A clone is only a
-  cache to make worktrees from: no command lists it, opens a tab in it or
-  removes it.
+  cache to make worktrees from and to read code in: no command lists it,
+  opens a tab in it or removes it.
 - **Worktree** (done): the branch name is checked with `git check-ref-format
   --branch` (which also rejects a leading `-`). Then `git worktree prune`
   drops entries whose directory was deleted by hand, and if `git worktree
@@ -379,6 +384,20 @@ below). Dismissing either chooser or a failure does nothing.
   `origin/HEAD`, tab. Before the tab opens, an uncommitted Backstage
   `catalog-info.yaml` with `metadata.name` and `metadata.tab` set to the
   name is written to the worktree. A failure is reported as everywhere else.
+- **`gm fetch`** (done, not tested end to end): takes git URLs (https,
+  ssh, scp-like `git@host:path`) and browser links, which lose GitLab's
+  `/-/...` and on github.com everything after `owner/repo`. The path
+  becomes `~/git/<host>/<path>`, so its parts must match `REPO_NAME` and
+  can't be `.` or `..`. A host the CLIs are logged in to is cloned as
+  **Clone** says; any other one, e.g. a public repo elsewhere, with plain
+  `git clone` from the URL (an https link without its views and query). An
+  existing clone is updated instead: with uncommitted changes (counted as
+  in `gm rm`) it fails, otherwise `git fetch` with the CLI's credentials as
+  in **Worktree** and `git switch --detach origin/HEAD`; the success says
+  `updated`. Either way the clone's path is copied to the clipboard with
+  `pbcopy`. Neither
+  the project list nor `gm new` learns about it: `gm new` reuses the clone
+  only if the project is in the cache anyway.
 - **`gm go`** (done): the chooser lists the worktrees in `~/Documents`,
   i.e. the linked worktrees of all clones in `~/git` (`git worktree list
   --porcelain` minus its first entry, the clone itself), collected

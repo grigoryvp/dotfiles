@@ -12,6 +12,7 @@
 #   ~/Documents, merges them into the default branch, removes them after
 #   checking for unpushed work.
 # - New projects: creates private GitHub repos and their first worktree.
+# - Fetch: clones a repo by URL into ~/git only, to read its code.
 # - Archive: archives projects on GitHub and GitLab.
 # - Tabs: opens a named tab per worktree, types `claude` and the stack's
 #   dependency install there, and closes it when the worktree is removed.
@@ -25,7 +26,7 @@ import re
 import urllib.request
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import iterm2
 
@@ -299,21 +300,67 @@ metadata:
 """
 
 
-# The CLIs clone with the protocol and credentials from their own config.
-async def ensure_clone(host: str, path: str, cli: str | None) -> Path | None:
+# The CLIs clone with the protocol and credentials from their own config;
+# `url` is cloned by plain git if there is no CLI for the host.
+async def ensure_clone(
+    host: str, path: str, cli: str | None, url: str | None = None
+) -> Path | None:
     repo = CLONES_DIR / host / path
     if repo.exists():
         return repo
-    if cli is None:
+    env = None
+    if cli is not None:
+        args = [cli, "repo", "clone", path, str(repo)]
+        # `repo clone` has no --hostname; each CLI reads only its own variable.
+        env = {"GH_HOST": host, "GITLAB_HOST": host}
+    elif url is not None:
+        args = ["git", "clone", "--", url, str(repo)]
+    else:
         report(f"no CLI to clone from {host}")
         return None
     repo.parent.mkdir(parents=True, exist_ok=True)
     await status.add_log("progress", f"cloning {path}")
-    # `repo clone` has no --hostname; each CLI reads only its own variable.
-    env = {"GH_HOST": host, "GITLAB_HOST": host}
-    if await run_cli(cli, "repo", "clone", path, str(repo), env=env) is None:
+    if await run_cli(*args, env=env) is None:
         return None
     return repo
+
+
+# scp-like syntax: git@github.com:owner/repo.git
+SCP_URL = re.compile(r"[^@/:]+@([^/:]+):(.+)")
+HOST_NAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
+
+
+# Returns the host, the path and a URL for plain git, or None if `url` isn't
+# a repo URL. Accepts git URLs and browser links to a repo or its files.
+def parse_repo_url(url: str) -> tuple[str, str, str] | None:
+    url = url.strip()
+    if match := SCP_URL.fullmatch(url):
+        host, rest = match[1].lower(), match[2]
+        scheme = None
+    else:
+        parsed = urlsplit(url if "://" in url else f"https://{url}")
+        if parsed.scheme not in ("https", "http", "ssh", "git"):
+            return None
+        host, rest, scheme = parsed.hostname or "", parsed.path, parsed.scheme
+    # GitLab puts the views of a repo after "/-/"; GitHub ones go after
+    # owner/repo.
+    parts = [part for part in rest.split("/-/")[0].split("/") if part]
+    if host == "github.com":
+        parts = parts[:2]
+    if parts:
+        parts[-1] = parts[-1].removesuffix(".git")
+    # The path becomes directories under ~/git, so no "." or "..".
+    if (
+        not HOST_NAME.fullmatch(host)
+        or len(parts) < 2
+        or any(not REPO_NAME.fullmatch(part) or set(part) == {"."} for part in parts)
+    ):
+        return None
+    path = "/".join(parts)
+    if scheme in ("https", "http"):
+        # Without the browser link's views and query.
+        url = f"{scheme}://{parsed.netloc}/{path}"
+    return host, path, url
 
 
 async def git_succeeds(*args: str) -> bool:
@@ -518,6 +565,22 @@ async def create_worktree(repo: Path, branch: str, cli: str | None) -> Path | No
         return None
     # Same form as `git worktree list` gives, since tabs are matched by it.
     return worktree.resolve()
+
+
+# Moves the clone's files to the fresh default branch, for reading the code.
+async def update_clone(repo: Path, cli: str | None) -> bool:
+    changes = await count_uncommitted(repo)
+    if changes is None:
+        return False
+    if changes:
+        report(f"{changes} uncommitted changes in {repo}")
+        return False
+    git = ["git", "-C", str(repo)]
+    await status.add_log("progress", f"fetching {repo.name}")
+    if await run_cli(*git, *credential_args(cli), "fetch") is None:
+        return False
+    # Detached, since git checks out a branch in one worktree only.
+    return await run_cli(*git, "switch", "--detach", "origin/HEAD") is not None
 
 
 def tab_branch(repo: str, branch: str | None, worktree: Path) -> str:
@@ -741,6 +804,23 @@ async def main(connection):
             lambda worktree: (worktree / CATALOG_INFO).write_text(catalog_info),
         )
 
+    async def fetch_project(url: str):
+        parsed = parse_repo_url(url)
+        if parsed is None:
+            report(f"not a repo URL: {url}")
+            return
+        host, path, url = parsed
+        existed = (CLONES_DIR / host / path).exists()
+        cli = host_cli(host)
+        repo = await ensure_clone(host, path, cli, url)
+        if repo is None or existed and not await update_clone(repo, cli):
+            return
+        proc = await asyncio.create_subprocess_exec(
+            "pbcopy", stdin=asyncio.subprocess.PIPE
+        )
+        await proc.communicate(str(repo).encode())
+        await finish_command("updated" if existed else "")
+
     async def archive_project(project: str):
         host, path = project.split("/", 1)
         cli = host_cli(host)
@@ -826,6 +906,12 @@ async def main(connection):
     @iterm2.RPC
     async def gm_create(name: str):
         run_command(f"gm CREATE {name}", create_project(name))
+
+    # Called by wox/plugins/single-file/gm.py with the URL as typed.
+    @iterm2.RPC
+    async def gm_fetch(url: str):
+        parsed = parse_repo_url(url)
+        run_command(f"gm FETCH {parsed[1] if parsed else url}", fetch_project(url))
 
     async def refresh_now():
         await status.add_log("progress", "refreshing projects")
@@ -944,6 +1030,7 @@ async def main(connection):
     await gm_new.async_register(connection)
     await gm_new_done.async_register(connection)
     await gm_create.async_register(connection)
+    await gm_fetch.async_register(connection)
     await gm_refresh.async_register(connection)
     await gm_archive.async_register(connection)
     await gm_archive_done.async_register(connection)

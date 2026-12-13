@@ -9,6 +9,24 @@ function curDirToModuleSearchPath()
 end
 
 
+-- Fields of the hs mock (or of any table) replaced by area tests, restored
+-- by restoreHs()
+local savedHs = {}
+function replaceHs(module, name, value)
+  table.insert(savedHs, {module, name, module[name]})
+  module[name] = value
+end
+
+
+function restoreHs()
+  for i = #savedHs, 1, -1 do
+    local module, name, value = table.unpack(savedHs[i])
+    module[name] = value
+  end
+  savedHs = {}
+end
+
+
 HsMenubar = {}
 function HsMenubar:new()
   return setmetatable({
@@ -491,22 +509,6 @@ app:cpuGraphFromLoadHistory({1, 2, 3})
 app:startBatteryWatcher()
 app:onHeartbeat()
 app:startTimer(5 * 60)
-hs.task._mock(1, "")
-netstat:get(function(res)
-  assert(res == nil)
-end)
-hs.task._mock(0,
-  "Routing tables\n\n" ..
-  "Internet:\n" ..
-  "Destination Gateway     Flags  Netif Expire\n" ..
-  "default     link#22     UCSg   utun4       \n" ..
-  "default     192.168.0.1 UGScIg en0         \n" ..
-  "1.1.1.1     link#22     UHWIig utun4       \n"
-)
-netstat:get(function(res)
-  assert(res.gateway == "192.168.0.1")
-end)
-
 projects = {
   {text = "yandex-go"},
   {text = "🔐 yandex-cards-go", subText = "gitlab.com"},
@@ -571,6 +573,9 @@ assert(select(2, commands.retract({id = "x"})) == 200)
 
 -- Tests of each area live in tests/, which Hammerspoon doesn't load. They
 -- may extend the hs mock above, but restore anything they replace.
-for _, name in ipairs({"gm", "observability"}) do
+for _, name in ipairs({
+  "gm", "observability", "main", "heartbeat", "telegram", "menu", "helpers",
+  "menuitem", "netstat", "elgato", "init",
+}) do
   dofile(testSrcDir .. "tests/" .. name .. ".lua")
 end

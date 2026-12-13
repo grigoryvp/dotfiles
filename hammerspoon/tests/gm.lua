@@ -7,23 +7,6 @@ assert(gm:_itermString([[\(x)]]) == [["\\(x)"]])
 assert(gm:_itermString("") == '""')
 
 
--- Replaced fields of the hs mock, restored by restoreHs()
-local savedHs = {}
-local function replaceHs(module, name, value)
-  table.insert(savedHs, {module, name, module[name]})
-  module[name] = value
-end
-
-
-local function restoreHs()
-  for i = #savedHs, 1, -1 do
-    local module, name, value = table.unpack(savedHs[i])
-    module[name] = value
-  end
-  savedHs = {}
-end
-
-
 local function cacheWith(projects)
   replaceHs(hs.json, "read", function(path)
     assert(path == gm.CACHE_PATH)

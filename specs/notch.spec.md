@@ -6,10 +6,9 @@ Wox (e.g. `gm merge`) shows its progress and result there, notifications
 show an icon, and a click opens the observability window.
 
 Why: always visible, unlike an iTerm window title, which the Minimal theme
-hides. The menu bar tint
-(Menu Bar Tint, set up by `configure_macos.sh`) makes the black notch
-visible, so drawing at its sides looks like part of the notch, like Boring
-Notch does.
+hides. A tinted menu bar makes the black notch visible, so drawing at its
+sides looks like part of the notch, like Boring Notch does. The tint is a
+TODO in `hammerspoon/AGENTS.md`.
 
 Status: done.
 

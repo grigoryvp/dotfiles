@@ -2,6 +2,13 @@
 
 Brief descriptions of the features: only what is not obvious from the code.
 
+# TODO
+
+- Tint the menu bar background #152535, like VSCode panels and the iTerm
+  tab bar. Menu Bar Tint was dropped: with many fullscreen windows macOS
+  forces its own menu bar color over the tint, which looks like an
+  undocumented feature or a bug.
+
 # URL shortener
 
 Replaces the URL in the clipboard with a short one from the VK API

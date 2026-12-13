@@ -1,7 +1,6 @@
--- Max amount of seconds for netstat to run (it hangs sometimes)
-TIMEOUT_SEC = 5
-
 netstat = {
+  -- Max amount of seconds for netstat to run (it hangs sometimes)
+  TIMEOUT_SEC = 5,
   _task = nil,
   _startTimeSec = nil
 }
@@ -11,15 +10,15 @@ function netstat:get(callback)
 
   assert(not self._task or not self._task:isRunning())
 
-  function onExit(exitCode, stdOut, _)
+  local function onExit(exitCode, stdOut, _)
     if exitCode ~= 0 then
       return callback(nil)
     end
 
-    gateway = nil
+    local gateway = nil
     for line in stdOut:gmatch("[^\r\n]+") do
-      pattern = "^default +([0-9]+%.[0-9]+%.[0-9]+%.[0-9]+) .+ en0 *$"
-      _, _, match = line:find(pattern)
+      local pattern = "^default +([0-9]+%.[0-9]+%.[0-9]+%.[0-9]+) .+ en0 *$"
+      local match = line:match(pattern)
       if not gateway and match then
         gateway = match
       end
@@ -45,14 +44,13 @@ function netstat:isRunning()
     return false
   end
 
-  isRunning = self._task:isRunning()
-  if not isRunning then
+  if not self._task:isRunning() then
     return false
   end
 
-  assert(type(self._startTimeSec == "number"), "integrity error")
-  curTimeSec = hs.timer.absoluteTime() / 1000000000
-  if curTimeSec > self._startTimeSec + TIMEOUT_SEC then
+  assert(type(self._startTimeSec) == "number", "integrity error")
+  local curTimeSec = hs.timer.absoluteTime() / 1000000000
+  if curTimeSec > self._startTimeSec + self.TIMEOUT_SEC then
     self._task:terminate()
     -- otherwise next call to get() may receive "running"
     self._task = nil

@@ -399,7 +399,7 @@ function menuitem:_updateIcon()
         strokeColor = {red = 0.5, green = 0.5, blue = 0.5},
         action = "stroke"
       })
-      yOffset = 0
+      local yOffset = 0
       for _, indicator in ipairs(widget.info) do
         self._canvas:insertElement({
           type = "rectangle",
@@ -465,7 +465,7 @@ end
 
 
 function menuitem:addTextWithWidth(text, width)
-  styledText = self._cache.text.objects[text]
+  local styledText = self._cache.text.objects[text]
   if not styledText then
     if count(self._cache.text.objects) > maxCacheSize then
       self._cache.text.objects = {}
@@ -477,7 +477,7 @@ function menuitem:addTextWithWidth(text, width)
     self._cache.text.objects[text] = styledText
   end
 
-  size = self._cache.text.sizes[text]
+  local size = self._cache.text.sizes[text]
   if not size then
     if count(self._cache.text.sizes) > maxCacheSize then
       self._cache.text.sizes = {}

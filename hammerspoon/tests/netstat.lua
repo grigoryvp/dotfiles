@@ -42,7 +42,7 @@ replaceHs(hs.task, "new", function()
 end)
 netstat:get(function() end)
 assert(netstat:isRunning() and terminated == 0)
-now = (TIMEOUT_SEC + 1) * 1e9
+now = (netstat.TIMEOUT_SEC + 1) * 1e9
 assert(not netstat:isRunning() and terminated == 1)
 assert(not netstat:isRunning() and terminated == 1)
 restoreHs()

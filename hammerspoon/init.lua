@@ -59,6 +59,7 @@ function onReadlinkExit(exitCode, stdOut, _)
   app:startApplicationWatcher()
 end
 
-srcFile = debug.getinfo(1).source:match("@?(.*)")
+local srcFile = debug.getinfo(1).source:match("@?(.*)")
+-- Global, so the task isn't collected before its callback
 task = hs.task.new("/usr/bin/readlink", onReadlinkExit, {srcFile})
 task:start()

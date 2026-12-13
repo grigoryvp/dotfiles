@@ -18,7 +18,10 @@ fi
 (cd hammerspoon && lua test.lua >/dev/null)
 
 echo "iterm: pytest"
-py --with pytest --with pytest-timeout --with iterm2 pytest --quiet -p no:cacheprovider --timeout 120 iterm/tests
+# The iterm2 package imports websockets.legacy, which warns on import.
+py --with pytest --with pytest-timeout --with iterm2 pytest --quiet \
+  -p no:cacheprovider --timeout 120 \
+  -W "ignore:websockets.legacy is deprecated:DeprecationWarning" iterm/tests
 
 # Separate runs: both have a gm module.
 echo "wox: pytest"

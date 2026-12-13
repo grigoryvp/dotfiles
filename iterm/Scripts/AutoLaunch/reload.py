@@ -114,7 +114,7 @@ def is_stale(
     return name not in imported and mtimes[name] > ran.get(name, 0)
 
 
-async def main(connection):
+async def main(connection: iterm2.Connection) -> None:
     workflow.init("reload")
     # iTerm runs the one-shot scripts (settings.py) along with this one, so
     # their current code is what ran last.

@@ -126,5 +126,13 @@ hotkeysEnabled(true)
 chooser.visible = false
 chooser.onSelect(nil)
 assert(frontApp.activated == 1 and #pasted == 1)
+assert(layout == "Russian")
 hotkeysEnabled(false)
+
+-- Showing the visible picker again keeps the layout to restore
+picker:showSymbolPicker()
+picker:showSymbolPicker()
+chooser.visible = false
+chooser.onSelect({symbol = "—"})
+assert(layout == "Russian")
 restoreHs()

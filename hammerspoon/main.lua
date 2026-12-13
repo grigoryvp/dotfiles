@@ -98,12 +98,13 @@ end
 
 
 function App:loadSymbols()
-  file = io.open(self.srcDir .. "../symbols.csv", "r")
-  data = file:read("*all")
+  local file = io.open(self.srcDir .. "../symbols.csv", "r")
+  local data = file:read("*all")
+  file:close()
   for line in data:gmatch("[^\r\n]+") do
     if not line:find("^%s*#") then
-      symbol = nil
-      name = nil
+      local symbol = nil
+      local name = nil
       for sub in line:gmatch("[^,]+") do
         if not symbol then
           symbol = sub:match("^%s*(.-)%s*$")
@@ -178,7 +179,7 @@ end
 
 
 function App:startApplicationWatcher()
-  function handler(appName, eventType, appObj)
+  local function handler(appName, eventType, appObj)
     if eventType == hs.application.watcher.activated then
     end
   end
@@ -348,13 +349,13 @@ function App:startHttpServer()
         return "switch_web_profile.profile_index not in 0..9 range", 400, {}
       end
 
-      waitSec = 2
-      browser = hs.application.open("Google Chrome", waitSec)
+      local waitSec = 2
+      local browser = hs.application.open("Google Chrome", waitSec)
       if not browser then
         return "failed to activate chrome", 400, {}
       end
 
-      menu = browser:getMenuItems()
+      local menu = browser:getMenuItems()
       for _, topLevel in ipairs(menu) do
         if topLevel.AXTitle == "Profiles" then
           for pos, item in ipairs(topLevel.AXChildren[1]) do
@@ -504,10 +505,10 @@ function App:startHttpServer()
         ---@type table
         -- local primaryScreen = hs.screen.primaryScreen()
         -- local nonprimaryScreen = primaryScreen
-        wndScreen = wnd:screen()
-        wndScreenFrame = wndScreen:frame()
+        local wndScreen = wnd:screen()
+        local wndScreenFrame = wndScreen:frame()
         for _, curScreen in ipairs(hs.screen.allScreens()) do
-          curScreenFrame = curScreen:frame()
+          local curScreenFrame = curScreen:frame()
           if json.dir == "screen_up" then
             if curScreenFrame.y + curScreenFrame.h <= wndScreenFrame.y then
               self:_moveWndToScreen(wnd, curScreen)
@@ -985,7 +986,7 @@ function App:icmpPingToHistory(history, msg, ...)
     print("ping server failed with " .. error)
   elseif msg == "sendPacket" or msg == "sendPacketFailed" then
     local icmp, seq = ...
-    timeSec = hs.timer.absoluteTime() / 1000000000
+    local timeSec = hs.timer.absoluteTime() / 1000000000
     table.insert(history, {seq = seq, timeSend = timeSec})
     if #history > self.maxIcmpHistory then
       table.remove(history, 1)
@@ -994,7 +995,7 @@ function App:icmpPingToHistory(history, msg, ...)
     local icmp, seq = ...
     for _, item in ipairs(history) do
       if item.seq == seq then
-        timeSec = hs.timer.absoluteTime() / 1000000000
+        local timeSec = hs.timer.absoluteTime() / 1000000000
         item.timeRecv = timeSec
         break
       end
@@ -1024,7 +1025,7 @@ function App:stdOutPingToHistory(history, stdOut)
 
   -- 64 bytes from 1.1.1.1: icmp_seq=11029 ttl=52 time=34.453 ms
   local pattern = "time=([0-9\\.]+) ms"
-  delayStr = stdOut:match(pattern)
+  local delayStr = stdOut:match(pattern)
   if not delayStr then
     return addToHistory({error = true})
   end
@@ -1730,7 +1731,7 @@ function App:_shortenUrl(targetUrl, provider)
     url = url .. "&" .. "private=1"
     url = url .. "&" .. "access_token=" .. hs.http.encodeForQuery(self.vkToken)
     url = url .. "&" .. "v=5.199"
-    hs.http.asyncPost(url, data, headers, function(status, response, _)
+    hs.http.asyncPost(url, nil, nil, function(status, response, _)
       if status ~= 200 and status ~= 201 then
         return hs.alert.show("Failed: " .. status)
       end
@@ -2654,6 +2655,7 @@ function App:_createSymbolPicker()
       focusLastFocused()
     end
 
+    hs.keycodes.setLayout(self.symbolPickerOldLayout)
     if not choice then
       return
     end
@@ -2663,7 +2665,6 @@ function App:_createSymbolPicker()
     runLater(CLIP_FOCUS_DELAY, function()
       self:_paste(choice["symbol"], app)
     end)
-    hs.keycodes.setLayout(self.symbolPickerOldLayout)
   end
 
   self.symbolPickerHotkeys = {
@@ -2687,8 +2688,8 @@ function App:showSymbolPicker()
   if not self.symbolPicker:isVisible() then
     self.symbolPickerOldWindow = hs.window.focusedWindow()
     self.symbolPickerOldApp = hs.application.frontmostApplication()
+    self.symbolPickerOldLayout = hs.keycodes.currentLayout()
   end
-  self.symbolPickerOldLayout = hs.keycodes.currentLayout()
   hs.keycodes.setLayout("ABC")
 
   for _, hotkey in ipairs(self.symbolPickerHotkeys) do

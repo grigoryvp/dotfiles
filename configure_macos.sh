@@ -1144,6 +1144,81 @@ _add_github_host_keys() {
   echo "GitHub host keys added"
 }
 
+# The passphrase only protects copies of the key file: nobody types it, the
+# login keychain keeps it, and /usr/bin/ssh reads it from there (UseKeychain).
+# A throwaway agent is used to store it: the one in SSH_AUTH_SOCK may be a
+# brew ssh-agent holding other keys.
+_generate_ssh_key() {
+  key="$HOME/.ssh/id_ed25519"
+  if [ -e "$key" ]; then
+    echo "SSH key already generated"
+    return 0
+  fi
+  mkdir -p ~/.ssh
+  chmod 700 ~/.ssh
+  pass=$(openssl rand -base64 32)
+  if ! ssh-keygen -q -t ed25519 -N "$pass" -f "$key"; then
+    echo "❌ Failed to generate '$key', aborting" >&2
+    exit 1
+  fi
+  tmp=$(mktemp -d)
+  cat > "$tmp/askpass" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$SSH_KEY_PASS"
+EOF
+  chmod 700 "$tmp/askpass"
+  (
+    # Otherwise a failed agent start leaves ssh-add the caller's agent
+    unset SSH_AUTH_SOCK SSH_AGENT_PID
+    eval "$(/usr/bin/ssh-agent -s -a "$tmp/agent")" >/dev/null
+    [ -n "$SSH_AGENT_PID" ] || exit 1
+    SSH_KEY_PASS=$pass SSH_ASKPASS="$tmp/askpass" SSH_ASKPASS_REQUIRE=force \
+      /usr/bin/ssh-add -q --apple-use-keychain "$key" </dev/null
+    ret=$?
+    /usr/bin/ssh-agent -k >/dev/null
+    exit $ret
+  )
+  ret=$?
+  rm -rf "$tmp"
+  pass=
+  if [ $ret -ne 0 ]; then
+    echo "❌ Failed to save the SSH key passphrase to the keychain, aborting" >&2
+    exit 1
+  fi
+  # The marker belongs to the previous key
+  rm -f ~/.ssh/.uploaded_to_github
+  echo "SSH key generated, its passphrase is in the login keychain"
+}
+
+# Brew openssh, which may come first in PATH, lacks Apple's UseKeychain. The
+# key is read from the file, not from an agent: a brew ssh-agent in
+# SSH_AUTH_SOCK can't take the passphrase from the keychain.
+_configure_github_ssh() {
+  cfg="$HOME/.ssh/config"
+  if grep -q '^Host github\.com$' "$cfg" 2>/dev/null; then
+    echo "SSH for GitHub already configured"
+  else
+    # Prepended: ssh takes the first value it finds for each option
+    cat > "$cfg.new" <<'EOF'
+IgnoreUnknown UseKeychain
+
+Host github.com
+    IdentityAgent none
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+    UseKeychain yes
+
+EOF
+    cat "$cfg" >> "$cfg.new" 2>/dev/null
+    chmod 600 "$cfg.new" && mv "$cfg.new" "$cfg"
+  fi
+  # Don't break existing git config, if any
+  if ! [ -e ~/.gitconfig ]; then
+    printf '[include]\npath = ~/dotfiles/git-cfg.toml\n' > ~/.gitconfig
+  fi
+  git config --global core.sshCommand /usr/bin/ssh
+}
+
 # Skill Manager sources (specs/sm.spec.md)
 _clone_skills() {
   if ! [ -e ~/.ssh/.uploaded_to_github ]; then
@@ -1475,14 +1550,15 @@ test() {
 configure() {
   # Goes first so every later sudo takes a fingerprint
   _enable_sudo_touch_id
+  # Before the hint below: a new key drops the upload marker
+  _generate_ssh_key
   _request_automation_access
-  if ! [ -e ~/.ssh/id_rsa.pub ]; then
-    ssh-keygen -t rsa -f "$HOME/.ssh/id_rsa" -N ""
-  fi
   # Allows git clone without fingerprint confirmation
   _add_github_host_keys
   _install_rosetta
   _install_xcode_tools
+  # Needs git from the command-line tools
+  _configure_github_ssh
   if [ -e /opt/homebrew/bin/brew ]; then
     echo "Homebrew already installed"
   else
@@ -1598,7 +1674,7 @@ configure() {
       _kdbx_show github --attributes password
     _clip_until_continue "GitHub TOTP code copied" _kdbx_show github --totp
     _clip_until_continue "SSH public key copied, add it to GitHub" \
-      cat ~/.ssh/id_rsa.pub
+      cat ~/.ssh/id_ed25519.pub
     # Remote is switched instead of recloning: a fresh clone would lose local
     # changes in ~/dotfiles
     git -C ~/dotfiles remote set-url origin \
@@ -1629,10 +1705,6 @@ configure() {
   printf '#!/bin/sh\n. ~/dotfiles/shell-cfg.sh\n' > ~/.bashrc
   printf '#!/bin/sh\n. ~/dotfiles/shell-cfg.sh\n' > ~/.zshrc
   printf '#!/bin/sh\n. ~/.bashrc\n' > ~/.bash_profile
-  # Don't break existing git config, if any
-  if ! [ -e ~/.gitconfig ]; then
-    printf '[include]\npath = ~/dotfiles/git-cfg.toml\n' > ~/.gitconfig
-  fi
   if ! [ -e ~/.hammerspoon ]; then
     mkdir ~/.hammerspoon
   fi

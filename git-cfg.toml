@@ -55,7 +55,19 @@ pl = "pull"
 st = "status --short --branch"
 lg = "log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit"
 br = "branch"
-di = "diff --ignore-space-change"
+# Everything since the last commit, staged or not, untracked files included.
+# Untracked files are marked intent-to-add in a copy of the index, so the
+# real one stays as is. Git runs `!` aliases in the top-level directory.
+di = "!f() { \
+  tmp=$(mktemp) || return; \
+  cp \"$(git rev-parse --git-path index)\" \"$tmp\" 2>/dev/null || rm -f \"$tmp\"; \
+  GIT_INDEX_FILE=$tmp git add --intent-to-add --all; \
+  base=HEAD; \
+  git rev-parse --quiet --verify HEAD >/dev/null || base=$(git hash-object -t tree /dev/null); \
+  cd \"${GIT_PREFIX:-.}\" && \
+  GIT_INDEX_FILE=$tmp git diff --ignore-space-change \"$base\" \"$@\"; \
+  rc=$?; rm -f \"$tmp\"; return $rc; \
+}; f"
 diw = "diff --ignore-space-change --color-words"
 dic = "diff --ignore-space-change --cached"
 dicw = "diff --ignore-space-change --color-words --cached"

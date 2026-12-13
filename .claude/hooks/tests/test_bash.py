@@ -46,7 +46,9 @@ ALLOW = [
     "sort -n -k2 file",
     # uv
     "uv run ruff check .",
-    "uv run pytest tests/test_x.py",
+    "uv run --with x pytest tests/test_x.py",
+    "uv run --quiet mypy .",
+    "uv run ls",
     "uv sync",
     "uv python list",
     # git
@@ -70,13 +72,8 @@ ALLOW = [
 ]
 
 ASK = [
-    # uv running code
-    "uv run python -c 'print(1)'",
-    "uv run --with reportlab python -I script.py",
-    "uv run -m http.server",
-    "uv run script.py",
-    "uv run --with x tool.sh",
-    "uv tool run bash",
+    # uv runs programs as is
+    "uv run sed -i s/a/b/ file",
     # find actions
     "find . -exec rm {} ;",
     "find . -delete",
@@ -130,6 +127,16 @@ ASK = [
 ]
 
 RULES = [
+    # Running code is up to the harness
+    "uv run python -c 'print(1)'",
+    "uv run --with reportlab python -I script.py",
+    "uv run -m http.server",
+    "uv run script.py",
+    "uv run --with x tool.sh",
+    "uv tool run bash",
+    "uv --directory x run python",
+    "uv run rm -rf ~",
+    "uv run",
     "curl https://example.com",
     "python3 script.py",
     "git push",

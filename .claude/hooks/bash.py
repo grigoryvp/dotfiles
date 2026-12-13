@@ -123,6 +123,8 @@ UV_RUN_VALUE_OPTIONS = {
     "--cache-dir",
     "--from",
 }
+# Dev tools "uv run" starts without asking; other programs are decided as is
+UV_RUN_ALLOWED = {"ruff", "mypy", "pytest"}
 FIND_ACTIONS = {
     "-exec",
     "-execdir",
@@ -142,27 +144,6 @@ SED_DANGER = re.compile(r"(?:^|[;{}\n\d$/!])[gpIiMm0-9]*\s*[wWe](?:\s|$)")
 
 def unquote(arg: str) -> str:
     return arg.strip("'\"")
-
-
-def uv_danger(args: list[str]) -> str | None:
-    args = [unquote(v) for v in args]
-    # "uv python ..." manages interpreters
-    if args[:1] == ["python"]:
-        args = args[1:]
-    if any(INTERPRETER.fullmatch(Path(v).name) for v in args):
-        return "uv with an interpreter"
-    if "run" not in args:
-        return None
-    rest = args[args.index("run") + 1 :]
-    while rest and rest[0].startswith("-"):
-        opt = rest.pop(0)
-        if opt in ("-m", "--module", "-s", "--script"):
-            return f"uv run {opt}"
-        if opt in UV_RUN_VALUE_OPTIONS and rest:
-            rest.pop(0)
-    if rest and rest[0].endswith((".py", ".pyw", ".sh")):
-        return f"uv run of the {rest[0]} script"
-    return None
 
 
 def git_subcommand_danger(sub: str, args: list[str]) -> str | None:
@@ -250,8 +231,6 @@ def glab_api_danger(args: list[str]) -> str | None:
 
 def dangerous_args(cmd: str, args: list[str]) -> str | None:
     """Arguments that turn an allowed reader into a writer or a runner."""
-    if cmd == "uv":
-        return uv_danger(args)
     if cmd == "find" and (found := FIND_ACTIONS.intersection(args)):
         return f"find {' '.join(sorted(found))}"
     if cmd == "awk":
@@ -358,6 +337,25 @@ def is_git_command_allowed(args: list[str], state: State):
         return NotAllowed(f"Incorrect git args: {' '.join(src_args)}")
 
 
+def is_uv_allowed(args: list[str], state: State):
+    plain = [unquote(v) for v in args]
+    if "run" not in plain:
+        # "uv python ..." manages interpreters
+        if plain[:1] != ["python"] and any(
+            INTERPRETER.fullmatch(Path(v).name) for v in plain
+        ):
+            return AskPermission(" ".join(["uv", *args]), state)
+        return True
+    i = plain.index("run") + 1
+    while i < len(plain) and plain[i].startswith("-"):
+        i += 2 if plain[i] in UV_RUN_VALUE_OPTIONS else 1
+    if i >= len(plain):
+        return AskPermission(" ".join(["uv", *args]), state)
+    if plain[i] in UV_RUN_ALLOWED:
+        return True
+    return is_command_allowed(args[i:], state)
+
+
 def is_command_allowed(sequence: list[str], state: State):
     ALLOWED = [
         "ls",
@@ -370,7 +368,6 @@ def is_command_allowed(sequence: list[str], state: State):
         "sed",
         "mktemp",
         "unzip",
-        "uv",
         "poetry",
         "yarn",
         "find",
@@ -494,6 +491,8 @@ def is_command_allowed(sequence: list[str], state: State):
             return True
     if cmd == "git":
         return is_git_command_allowed(args, state)
+    if cmd == "uv":
+        return is_uv_allowed(args, state)
     if cmd == "unzip":
         while len(args):
             if args[0] in ("-o", "-q", "-l"):

@@ -116,8 +116,8 @@ function observabilityui:toggle(tab, anchor)
   self:_render()
   self:_showTab(tab)
   -- A window of a background app doesn't get the keyboard, so Escape and
-  -- the focus loss wouldn't work.
+  -- the focus loss wouldn't work. show() then makes the window key; not
+  -- hswindow():focus(), whose window lookup via AX takes over a second.
   hs.focus()
   self._view:show()
-  self._view:hswindow():focus()
 end

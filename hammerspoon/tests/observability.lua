@@ -539,7 +539,6 @@ local function fakeView()
   function view:show() self.visible = true end
   function view:frame(f) self.shownFrame = f end
   function view:evaluateJavaScript(js) table.insert(self.js, js) end
-  function view:hswindow() return {focus = noop} end
   return view
 end
 

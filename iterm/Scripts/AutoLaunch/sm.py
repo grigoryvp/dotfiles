@@ -183,4 +183,6 @@ async def main(connection):
     await sm_pull.async_register(connection)
 
 
-iterm2.run_forever(main)
+# Tests import the module.
+if __name__ == "__main__":
+    iterm2.run_forever(main)

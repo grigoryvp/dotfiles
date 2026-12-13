@@ -100,9 +100,10 @@ async def main(connection):
         profile.set_custom_directory(path)
         return profile
 
-    # Bound to shift-cmd-d by settings.py.
+    # Bound to shift-cmd-d by settings.py. iTerm fills the argument from
+    # its Reference default, which must be a call.
     @iterm2.RPC
-    async def custom_horizontal_split(session_id=iterm2.Reference("id")):
+    async def custom_horizontal_split(session_id=iterm2.Reference("id")):  # noqa: B008
         if session := find_session(session_id):
             await split_with_bottom_pane(
                 session.tab.window,
@@ -113,7 +114,7 @@ async def main(connection):
 
     # Bound to cmd-d by settings.py.
     @iterm2.RPC
-    async def custom_vertical_split(session_id=iterm2.Reference("id")):
+    async def custom_vertical_split(session_id=iterm2.Reference("id")):  # noqa: B008
         if session := find_session(session_id):
             await split_with_right_pane(
                 session.tab.window,

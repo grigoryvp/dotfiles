@@ -69,22 +69,40 @@ def code_mtimes(paths: list[Path]) -> tuple[dict[str, float], set[str]]:
     return mtimes, imported
 
 
-# Start times of the AutoLaunch scripts' processes, by script name.
-async def start_times() -> dict[str, float] | None:
-    # `lstart` is in the C locale's format.
-    output = await run_cli("ps", "-Ao", "lstart=,args=", env={"LC_ALL": "C"})
-    if output is None:
-        return None
+# Start times of the scripts in "autolaunch" by name, from the output of
+# `ps -o lstart=,args=` in the C locale.
+def parse_start_times(output: str, autolaunch: Path) -> dict[str, float]:
     starts: dict[str, float] = {}
     for line in output.splitlines():
         *date, args = line.split(None, 5)
         script = Path(args.rsplit(" ", 1)[-1])
-        if len(date) != 5 or script.parent != AUTOLAUNCH:
+        if len(date) != 5 or script.parent != autolaunch:
             continue
         start = time.mktime(time.strptime(" ".join(date), "%a %b %d %H:%M:%S %Y"))
         # iTerm's wrapper shell and the Python process.
         starts[script.name] = min(start, starts.get(script.name, start))
     return starts
+
+
+async def start_times() -> dict[str, float] | None:
+    output = await run_cli("ps", "-Ao", "lstart=,args=", env={"LC_ALL": "C"})
+    return None if output is None else parse_start_times(output, AUTOLAUNCH)
+
+
+# "started" is when a running script's code was loaded, "ran" the code
+# mtime a stopped one last ran with, both by name.
+def is_stale(
+    name: str,
+    running: bool,
+    mtimes: dict[str, float],
+    imported: set[str],
+    started: dict[str, float],
+    ran: dict[str, float],
+) -> bool:
+    if running:
+        return mtimes[name] > started.get(name, 0)
+    # Modules aren't scripts, though iTerm runs them too.
+    return name not in imported and mtimes[name] > ran.get(name, 0)
 
 
 async def main(connection):
@@ -145,6 +163,9 @@ async def main(connection):
         if starts is None:
             return None
         await update_menu(paths)
+        started = {
+            name: max(starts.get(name, 0), restarted.get(name, 0)) for name in mtimes
+        }
         stale = []
         for path in paths:
             name = path.name
@@ -153,13 +174,8 @@ async def main(connection):
             except iterm2.MenuItemException as error:
                 report(f"{name}: {error}")
                 continue
-            if running:
-                started = max(starts.get(name, 0), restarted.get(name, 0))
-                if mtimes[name] > started:
-                    stale.append((path, True))
-            # Modules aren't scripts, though iTerm runs them too.
-            elif name not in imported and mtimes[name] > ran.get(name, 0):
-                stale.append((path, False))
+            if is_stale(name, running, mtimes, imported, started, ran):
+                stale.append((path, running))
         return stale, mtimes
 
     # Posted on every check, so a notification deleted by the user comes back
@@ -219,4 +235,6 @@ async def main(connection):
     run_in_background(watch_stale())
 
 
-iterm2.run_forever(main)
+# Tests import the module.
+if __name__ == "__main__":
+    iterm2.run_forever(main)

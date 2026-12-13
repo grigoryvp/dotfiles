@@ -298,7 +298,9 @@ function harness:startStaleCheck(srcDir, loadSec)
     -- Read by App:loadSymbols()
     local paths = {srcDir .. "../symbols.csv"}
     for file in hs.fs.dir(srcDir) do
-      if file:match("%.lua$") or file:match("%.html$") then
+      -- Tests aren't loaded
+      local loaded = file ~= "test.lua"
+      if loaded and (file:match("%.lua$") or file:match("%.html$")) then
         table.insert(paths, srcDir .. file)
       end
     end

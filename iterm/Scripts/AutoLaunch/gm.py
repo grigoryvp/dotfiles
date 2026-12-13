@@ -1041,4 +1041,6 @@ async def main(connection):
     await gm_rm_force.async_register(connection)
 
 
-iterm2.run_forever(main)
+# Tests import the module.
+if __name__ == "__main__":
+    iterm2.run_forever(main)

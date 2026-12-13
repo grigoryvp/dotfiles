@@ -1,4 +1,4 @@
-# Harness
+# Observability
 
 One place to watch the state of the user's workflows on the laptop (GM, SM,
 the iTerm scripts, Hammerspoon, Wox): what runs, what needs attention, what
@@ -87,12 +87,13 @@ minimal load on the system as the main criterion:
   a task's updates keep their order. A user's command is a task; its steps
   and outcome also go to the log, so the log is the full history.
   Notifications are not logged: they are posted every minute.
-- **Wox**: posts and reads over HTTP.
+- **Wox**: only reads, for `gm status`; its commands run in iTerm scripts,
+  which write.
 - **Hammerspoon**: calls `harness.lua` directly.
 
 ## Sources
 
 - **Stale iTerm scripts**: `reload.py`, see `specs/reload.spec.md`.
 - **Stale Hammerspoon config**: every minute Hammerspoon compares the
-  mtimes of its `*.lua` and `*.html` files and `symbols.csv` with the time
-  it loaded and posts `hammerspoon.stale` or retracts it.
+  mtimes of the `*.lua` and `*.html` files it loads and `symbols.csv` with
+  the time it loaded and posts `hammerspoon.stale` or retracts it.

@@ -33,10 +33,28 @@ according to `specs/reload.spec.md` as Wox plugin
 `wox/plugins/single-file/iterm.py` and iTerm plugin
 `iterm/Scripts/AutoLaunch/reload.py`.
 
-## Harness
+## Observability
 
 Log, tasks and notifications of all workflows, kept by Hammerspoon in
 SQLite and shown next to the notch and in a window under it. Implemented
 according to `specs/harness.spec.md` in `hammerspoon/harness.lua`,
 `hammerspoon/harnessui.lua` and `hammerspoon/harness.html`; iTerm scripts
 write to it through `iterm/Scripts/AutoLaunch/workflow.py`.
+
+# Tests
+
+After changing code of Hammerspoon, iTerm plugins or Wox plugins run
+`./test.sh`: tests, ruff and mypy; fix what it reports. New logic and
+changed behavior come with tests; outdated tests are updated, not deleted
+to make them pass. Tests check behavior of the code, not of mocks.
+
+- Hammerspoon: `hammerspoon/test.lua`, plain Lua with `assert` and a mock
+  of the `hs` API; Hammerspoon doesn't load it.
+- iTerm plugins: pytest in `iterm/tests`, Wox plugins: pytest in
+  `wox/tests`. Not next to the plugins: iTerm runs every file in AutoLaunch
+  and Wox loads every file in its plugins dir.
+- Contracts between the parts are tested too: the RPCs that Wox calls exist
+  in the iTerm scripts, the commands that iTerm scripts send exist in
+  Hammerspoon. A new call across the parts must pass them.
+- Not automated: what needs live iTerm or Hammerspoon (tabs, ears, the
+  window). Check it by hand and say what wasn't checked.

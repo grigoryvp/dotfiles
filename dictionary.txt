@@ -698,6 +698,7 @@ gping
 GPMI
 GPT
 gpuc
+GPUI
 gradlew
 Granian
 Grannell
@@ -1682,12 +1683,14 @@ Sirenscale
 Siri
 Sirus
 sitecustomize
+skia
 skitterbots
 sklearn
 Skullcrusher
 Skycrown
 skylighting
 Skysliver
+Slint
 Slipstrike
 sln
 slowmode
@@ -2141,6 +2144,7 @@ xattr
 xbar
 XC
 xcodes
+xdg
 Xesht
 xkb
 XNU
@@ -2334,6 +2338,7 @@ zx
 десериализаторов
 десериализация
 десериализовать
+десктопных
 Деструктурирование
 деструктурированием
 деструктурировании
@@ -2677,6 +2682,7 @@ zx
 резидентства
 Рейц
 реконнектится
+рендеры
 реселлера
 ресентимента
 ретраи

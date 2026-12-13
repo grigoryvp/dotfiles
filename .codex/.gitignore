@@ -31,6 +31,8 @@
 /session_index.jsonl.lock
 /sessions/
 /shell_snapshots/
+/slash_command_usage.json
+/slash_command_usage.lock
 /sqlite/
 /thread-writer-locks/
 /transcription-history.jsonl

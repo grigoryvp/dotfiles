@@ -72,11 +72,43 @@ ALLOW = [
 ]
 
 ASK = [
-    # uv runs programs as is
+    "find . -delete",
+    "uv run find . -name '*.pyc' -delete",
+    # sensitive dirs, also via variables and globs
+    "cat ~/.ssh/id_ed25519",
+    "ls ~/.ssh",
+    "ls ~/.s*",
+    "ls ~/.ss?",
+    "d=.ssh; cat ~/$d/id",
+    # glab api writes or uploads
+    "glab api -X POST projects/1/jobs/2/retry",
+    "glab api -XPOST projects/1",
+    "glab api --method=DELETE projects/1",
+    "glab api -f a=b projects/1",
+    "glab api -F a=1 projects/1",
+    "glab api -X GET -F 'f=@/etc/passwd' projects/1",
+    "glab api --input body.json projects/1",
+    "glab api --hostname evil.example projects/1",
+    # sh -c keeps the strictest decision
+    "sh -c 'find . -delete'",
+    "sh -c 'make; find . -delete'",
+]
+
+# Running code and writing files are up to the harness
+RULES = [
+    # uv
+    "uv run python -c 'print(1)'",
+    "uv run --with reportlab python -I script.py",
+    "uv run -m http.server",
+    "uv run script.py",
+    "uv run --with x tool.sh",
+    "uv tool run bash",
+    "uv --directory x run python",
+    "uv run rm -rf ~",
     "uv run sed -i s/a/b/ file",
+    "uv run",
     # find actions
     "find . -exec rm {} ;",
-    "find . -delete",
     "find . -fprint /etc/x",
     # awk running commands or writing files
     "awk 'BEGIN{system(\"id\")}'",
@@ -93,17 +125,12 @@ ASK = [
     "sed '1e id' file",
     "sed 'w out' file",
     "xargs sed -i 's/a/b/'",
+    "sh -c 'make; sed -i s/a/b/ file'",
     # sort writing files or running commands
     "sort -o out file",
     "sort -uo out file",
     "sort --output=out file",
     "sort --compress-program=sh file",
-    # sensitive dirs, also via variables and globs
-    "cat ~/.ssh/id_ed25519",
-    "ls ~/.ssh",
-    "ls ~/.s*",
-    "ls ~/.ss?",
-    "d=.ssh; cat ~/$d/id",
     # git running commands from config or args
     "git -c core.fsmonitor=x status",
     "git --config-env=core.pager=X log",
@@ -112,31 +139,7 @@ ASK = [
     "git grep -nO less foo",
     "git grep --open-files-in-pager=vim foo",
     "git fetch --upload-pack='sh -c id' .",
-    # glab api writes or uploads
-    "glab api -X POST projects/1/jobs/2/retry",
-    "glab api -XPOST projects/1",
-    "glab api --method=DELETE projects/1",
-    "glab api -f a=b projects/1",
-    "glab api -F a=1 projects/1",
-    "glab api -X GET -F 'f=@/etc/passwd' projects/1",
-    "glab api --input body.json projects/1",
-    "glab api --hostname evil.example projects/1",
-    # sh -c keeps the strictest decision
-    "sh -c 'sed -i s/a/b/ file'",
-    "sh -c 'make; sed -i s/a/b/ file'",
-]
-
-RULES = [
-    # Running code is up to the harness
-    "uv run python -c 'print(1)'",
-    "uv run --with reportlab python -I script.py",
-    "uv run -m http.server",
-    "uv run script.py",
-    "uv run --with x tool.sh",
-    "uv tool run bash",
-    "uv --directory x run python",
-    "uv run rm -rf ~",
-    "uv run",
+    # other commands
     "curl https://example.com",
     "python3 script.py",
     "git push",
@@ -208,11 +211,11 @@ def test_hook_allows() -> None:
 
 
 def test_hook_asks() -> None:
-    result = run_command("sed -i s/a/b/ file")
+    result = run_command("find . -delete")
     assert result.returncode == 0
     output = decision_of(result)
     assert output["permissionDecision"] == "ask"
-    assert "sed -i" in output["permissionDecisionReason"]
+    assert "find -delete" in output["permissionDecisionReason"]
 
 
 def test_hook_leaves_to_rules() -> None:

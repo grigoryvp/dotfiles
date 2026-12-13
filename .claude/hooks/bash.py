@@ -61,8 +61,9 @@ class AskPermission:
 
 
 class AskAlways(AskPermission):
-    """AskPermission leaves the call to the permission rules, which allow
-    e.g. any "Bash(sed:*)"; this one asks regardless."""
+    """For destructive or leaking commands. AskPermission leaves the call to
+    the harness, so a permission rule like "Bash(sed:*)" allows it; this one
+    asks regardless."""
 
     @staticmethod
     def find(decisions):
@@ -130,23 +131,22 @@ FIND_ACTIONS = {
     "-execdir",
     "-ok",
     "-okdir",
-    "-delete",
     "-fprint",
     "-fprint0",
     "-fprintf",
     "-fls",
 }
 # system(), pipes to and from commands, output redirection
-AWK_DANGER = re.compile(r"\bsystem\s*\(|(?<!\|)\|(?!\|)|\bprintf?\b[^;{}]*>")
+AWK_WRITES_OR_RUNS = re.compile(r"\bsystem\s*\(|(?<!\|)\|(?!\|)|\bprintf?\b[^;{}]*>")
 # "w file" command or s///w flag, GNU "e" command or s///e flag
-SED_DANGER = re.compile(r"(?:^|[;{}\n\d$/!])[gpIiMm0-9]*\s*[wWe](?:\s|$)")
+SED_WRITES_OR_RUNS = re.compile(r"(?:^|[;{}\n\d$/!])[gpIiMm0-9]*\s*[wWe](?:\s|$)")
 
 
 def unquote(arg: str) -> str:
     return arg.strip("'\"")
 
 
-def git_subcommand_danger(sub: str, args: list[str]) -> str | None:
+def git_subcommand_runs(sub: str, args: list[str]) -> str | None:
     args = [unquote(v) for v in args]
     if sub == "bisect" and "run" in args:
         return "git bisect run"
@@ -229,20 +229,20 @@ def glab_api_danger(args: list[str]) -> str | None:
     return None
 
 
-def dangerous_args(cmd: str, args: list[str]) -> str | None:
+def writes_or_runs(cmd: str, args: list[str]) -> str | None:
     """Arguments that turn an allowed reader into a writer or a runner."""
     if cmd == "find" and (found := FIND_ACTIONS.intersection(args)):
         return f"find {' '.join(sorted(found))}"
     if cmd == "awk":
         for arg in args:
-            if arg in ("-f", "--file") or AWK_DANGER.search(unquote(arg)):
+            if arg in ("-f", "--file") or AWK_WRITES_OR_RUNS.search(unquote(arg)):
                 return f"awk {arg}"
     if cmd == "sed":
         for arg in args:
             if (
                 re.match(r"-[a-zA-Z]*[iIf]", arg)
                 or arg.startswith(("--in-place", "--file"))
-                or SED_DANGER.search(unquote(arg))
+                or SED_WRITES_OR_RUNS.search(unquote(arg))
             ):
                 return f"sed {arg}"
     if cmd == "sort":
@@ -315,9 +315,9 @@ def is_git_command_allowed(args: list[str], state: State):
                 continue
             # Config can name commands to run: core.fsmonitor, core.pager...
             if arg == "-c" or arg.startswith("--config-env"):
-                return AskAlways(" ".join(["git", *src_args]), state)
-            if reason := git_subcommand_danger(arg, args):
-                return AskAlways(reason, state)
+                return AskPermission(" ".join(["git", *src_args]), state)
+            if reason := git_subcommand_runs(arg, args):
+                return AskPermission(reason, state)
             remaining_args = args
             if allowed_params := ALLOWED.get(arg, None):
                 for param in allowed_params:
@@ -396,8 +396,10 @@ def is_command_allowed(sequence: list[str], state: State):
         return
     cmd, *args = sequence
     if cmd in ALLOWED:
-        if reason := dangerous_args(cmd, args):
-            return AskAlways(reason, state)
+        if cmd == "find" and "-delete" in args:
+            return AskAlways("find -delete", state)
+        if reason := writes_or_runs(cmd, args):
+            return AskPermission(reason, state)
         return True
     # Claude can run either 'gradlew' or './gradlew'
     if cmd in LOCAL_ALLOWED or cmd.lstrip("./") in LOCAL_ALLOWED:

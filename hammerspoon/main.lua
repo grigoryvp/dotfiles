@@ -985,7 +985,10 @@ function App:registerMouse()
     local mouseButton6 = 5
     if btn ~= mouseButton6 then return end
     self.mouseDragServer:stop()
-    return true --suppress mouse click
+    -- Not suppressed: if the down slipped through (the tap timed out or
+    -- Hammerspoon restarted mid-click), the session keeps the button
+    -- pressed until an up arrives, and drag-and-drop never ends.
+    return false
   end)
   self.otherMouseUpServer:start()
 end

@@ -41,6 +41,7 @@
 /visualizations/
 /AGENTS.md
 /config.toml
+/config.toml.new
 /installation_id
 /models_cache.json
 /version.json

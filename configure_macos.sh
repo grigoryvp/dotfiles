@@ -2,6 +2,26 @@ export HOMEBREW_NO_ASK=1
 # Suppress "run brew ..." hints printed after each install
 export HOMEBREW_NO_ENV_HINTS=1
 
+# Usage: _wait_key keys
+# Waits for a key from the keys list without enter and sets $key to it
+_wait_key() {
+  tty_state=$(stty -g)
+  stty -icanon -echo min 1
+  while :; do
+    key=$(dd bs=1 count=1 2>/dev/null)
+    case "$1" in
+      *"$key"*) [ -n "$key" ] && break ;;
+    esac
+  done
+  stty "$tty_state"
+}
+
+# Usage: _press_space message
+_press_space() {
+  echo "$1"
+  _wait_key " "
+}
+
 # Wox runs under a crash supervisor that relaunches a child killed by signal
 _wox_quit() {
   if ! pgrep -x wox >/dev/null; then
@@ -30,8 +50,7 @@ _wox_db_ready() {
 }
 
 _configure_wox() {
-  echo "Press enter and confirm Wox start"
-  read -s
+  _press_space "Press space and confirm Wox start"
   # Wox writes '~/Library/LaunchAgents/com.github.wox.plist' to autostart but
   # does not create the directory, missing on a fresh macOS account: without
   # it Wox reconciles the autostart setting back to "off" after the import
@@ -320,8 +339,7 @@ _login_items() {
 # dialog goes unnoticed and the login item calls later in the script fail.
 _request_automation_access() {
   echo "For non-secure install touch ~/.ssh/.uploaded_to_github"
-  echo "Press enter and confirm the System Events Control access"
-  read -s
+  _press_space "Press space and confirm the System Events Control access"
   if ! _login_items >/dev/null 2>&1; then
     echo "❌ Error" >&2
     exit 1
@@ -533,8 +551,7 @@ _configure_obs() {
   # Input Monitoring even while OBS is focused: without it a held key is
   # released right after the press.
   open "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
-  echo "Add OBS to Input Monitoring (+ if not listed) and press enter"
-  read -s
+  _press_space "Add OBS to Input Monitoring (+ if not listed) and press space"
   echo "OBS configured"
 }
 
@@ -570,8 +587,7 @@ _configure_telemost() {
   uid=$(defaults read $domain UID 2>/dev/null)
   if [ -z "$uid" ]; then
     open -a "Yandex Telemost"
-    echo "Sign in to Yandex Telemost and press enter"
-    read -s
+    _press_space "Sign in to Yandex Telemost and press space"
     i=0
     while [ -z "$uid" ]; do
       if [ $i -ge 100 ]; then
@@ -647,8 +663,7 @@ _install_xcode_tools() {
     return 0
   fi
   xcode-select --install
-  echo "Wait for the xcode-select GUI installer and press enter"
-  read -s
+  _press_space "Wait for the xcode-select GUI installer and press space"
 }
 
 _dock_tile() {
@@ -1279,17 +1294,8 @@ _clip() {
 # Succeeds on 'c', fails on space, ignores other keys
 _ask_copy_again() {
   printf "%s: 'c' to copy again, 'space' to continue\n" "$1"
-  tty_state=$(stty -g)
-  stty -icanon -echo min 1
-  while :; do
-    key=$(dd bs=1 count=1 2>/dev/null)
-    case "$key" in
-      c) ret=0; break ;;
-      " ") ret=1; break ;;
-    esac
-  done
-  stty "$tty_state"
-  return $ret
+  _wait_key "c "
+  [ "$key" = c ]
 }
 
 # Usage: _clip_until_continue prompt command [args]
@@ -1682,8 +1688,7 @@ configure() {
     git -C ~/dotfiles remote set-url origin \
       git@github.com:grigoryvp/dotfiles.git
     until git -C ~/dotfiles ls-remote origin >/dev/null; do
-      echo "GitHub rejected the SSH key, fix it and press enter"
-      read -s
+      _press_space "GitHub rejected the SSH key, fix it and press space"
     done
     touch ~/.ssh/.uploaded_to_github
   fi
@@ -1764,8 +1769,7 @@ configure() {
   _configure_keepassxc
 
   open -a Hammerspoon
-  echo "Configure Hammerspoon, ENABLE ACCESSABILITY and press enter"
-  read -s
+  _press_space "Configure Hammerspoon, ENABLE ACCESSABILITY and press space"
   # Autostart
   hs -c "hs.autoLaunch(true)" >/dev/null
 
@@ -1802,8 +1806,7 @@ configure() {
   echo "VSCode configured"
 
   open /Applications/Karabiner-Elements.app
-  echo "Add Karabiner to accessability and press enter"
-  read -s
+  _press_space "Add Karabiner to accessability and press space"
   # Entire config dir should be symlinked
   rm -rf ~/.config/karabiner 
   ln -fs ~/dotfiles/karabiner ~/.config/karabiner

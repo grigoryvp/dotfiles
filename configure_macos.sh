@@ -1298,6 +1298,11 @@ _ask_copy_again() {
   [ "$key" = c ]
 }
 
+# Called once the copied secret is used, so it does not stay in the clipboard
+_clip_clear() {
+  printf '' | _clip
+}
+
 # Usage: _clip_until_continue prompt command [args]
 # The command is rerun on each copy, so a TOTP code is generated anew.
 _clip_until_continue() {
@@ -1358,8 +1363,16 @@ _configure_mcp_tg() {
     echo "mcp-tg already logged in"
     return 0
   fi
-  echo "Log in to Telegram for mcp-tg"
-  if ! (. ~/.env && mcp-tg login); then
+  echo "Log in to Telegram (+88804175396) for mcp-tg"
+  _kdbx_unlock
+  # Copied before the login: "mcp-tg login" holds the terminal until done
+  _clip_until_continue "Telegram 2FA password copied" \
+    _kdbx_show Telegram --attributes password
+  login_ok=1
+  (. ~/.env && mcp-tg login) || login_ok=
+  # Cleared on failure as well, before the abort
+  _clip_clear
+  if [ -z "$login_ok" ]; then
     echo "❌ Failed to log in mcp-tg, aborting" >&2
     exit 1
   fi
@@ -1690,6 +1703,8 @@ configure() {
     until git -C ~/dotfiles ls-remote origin >/dev/null; do
       _press_space "GitHub rejected the SSH key, fix it and press space"
     done
+    # Kept until GitHub accepts the key: fixing it may need the key again
+    _clip_clear
     touch ~/.ssh/.uploaded_to_github
   fi
 

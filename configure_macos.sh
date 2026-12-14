@@ -1721,12 +1721,6 @@ configure() {
 
   _clone_skills
 
-  if ! [ -e ~/.env ]; then
-    printf '# Machine-specific claude config\n' > ~/.env
-    printf 'export ANTHROPIC_MODEL=opus\n' >> ~/.env
-    printf 'export CLAUDE_CODE_EFFORT_LEVEL=high\n' >> ~/.env
-  fi
-
   printf '#!/bin/sh\n. ~/dotfiles/shell-cfg.sh\n' > ~/.bashrc
   printf '#!/bin/sh\n. ~/dotfiles/shell-cfg.sh\n' > ~/.zshrc
   printf '#!/bin/sh\n. ~/.bashrc\n' > ~/.bash_profile
@@ -1740,6 +1734,11 @@ configure() {
     rm -rf ~/.claude
   fi
   ln -fs ~/dotfiles/.claude ~/.claude
+  # Per-PC settings, git-ignored and passed via the "claude" alias
+  if ! [ -e ~/.claude/settings.local.json ]; then
+    printf '{\n  "model": "opus",\n  "effortLevel": "medium"\n}\n' \
+      > ~/.claude/settings.local.json
+  fi
   if [ -e ~/.codex ]; then
     rm -rf ~/.codex
   fi

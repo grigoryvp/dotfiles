@@ -242,6 +242,12 @@ fi
 # View markdown from clipboard
 alias vmd='pbpaste | glow -p -'
 
+# Claude Code reads ~/.claude/settings.local.json only as project settings of
+# ~/dotfiles, so per-PC settings are passed explicitly
+if [ -f ~/.claude/settings.local.json ]; then
+  alias claude="claude --settings $HOME/.claude/settings.local.json"
+fi
+
 # git aliases
 alias g=git
 

@@ -199,6 +199,8 @@ GLAB_API_VALUE_OPTIONS = {
     "--header",
 }
 
+GLAB_API_POST_ALLOWED = re.compile(r"/notes$|(?:^|/)jobs/[^/]+/play$")
+
 
 def glab_api_danger(args: list[str]) -> str | None:
     # glab switches from GET to POST once any field is given
@@ -230,8 +232,12 @@ def glab_api_danger(args: list[str]) -> str | None:
             case _ if endpoint is None and not name.startswith("-"):
                 endpoint = name + ("=" + value if value else "")
     method = (method or ("POST" if fields else "GET")).upper()
-    # Posting comments is always fine
-    if method == "POST" and endpoint and endpoint.partition("?")[0].endswith("/notes"):
+    # Posting comments and starting manual jobs is always fine
+    if (
+        method == "POST"
+        and endpoint
+        and GLAB_API_POST_ALLOWED.search(endpoint.partition("?")[0])
+    ):
         return None
     if method != "GET":
         return f"glab api {method}"
@@ -260,6 +266,12 @@ def writes_or_runs(cmd: str, args: list[str]) -> str | None:
                 ("--output", "--compress-program")
             ):
                 return f"sort {arg}"
+    if cmd == "yq":
+        for arg in args:
+            if re.match(r"-[a-zA-Z]*[is]", arg) or arg.startswith(
+                ("--inplace", "--split-exp")
+            ):
+                return f"yq {arg}"
     return None
 
 
@@ -382,6 +394,7 @@ def is_command_allowed(sequence: list[str], state: State):
         "find",
         "grep",
         "sort",
+        "yq",
         "wc",
         "base64",
         "tr",

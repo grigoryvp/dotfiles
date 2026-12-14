@@ -74,6 +74,10 @@ ALLOW = [
     "glab api -f body=x projects/1/merge_requests/2/discussions/3/notes",
     'glab api -X POST "$P/notes" -f body="$BODY"',
     "glab api -H 'Accept: x' -f body=x projects/1/issues/2/notes?a=b",
+    # glab api manual job start
+    """glab api -X POST "projects/244/jobs/12062631/play" | yq -p json '.name + " " + .status'""",
+    'glab api -X POST "$P/jobs/$J/play"',
+    "yq -o=json '.a' x.yaml",
 ]
 
 ASK = [
@@ -87,6 +91,9 @@ ASK = [
     "d=.ssh; cat ~/$d/id",
     # glab api writes or uploads
     "glab api -X POST projects/1/jobs/2/retry",
+    "glab api -X POST projects/1/jobs/2/play/x",
+    "glab api -X POST projects/1/jobs/2/cancel?x=/play",
+    "glab api -X DELETE projects/1/jobs/2/play",
     "glab api -XPOST projects/1",
     "glab api --method=DELETE projects/1",
     "glab api -f a=b projects/1",
@@ -142,6 +149,12 @@ RULES = [
     "sort -uo out file",
     "sort --output=out file",
     "sort --compress-program=sh file",
+    # yq writing files
+    "yq -i '.a = 1' x.yaml",
+    "yq --inplace '.a = 1' x.yaml",
+    "yq -Pi '.a = 1' x.yaml",
+    "yq -s '.a' x.yaml",
+    "yq --split-exp '.a' x.yaml",
     # git running commands from config or args
     "git -c core.fsmonitor=x status",
     "git --config-env=core.pager=X log",

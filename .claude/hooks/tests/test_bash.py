@@ -69,6 +69,11 @@ ALLOW = [
     "glab api --hostname gitlab.example.org projects/1",
     "glab api --hostname=gitlab.com projects/1",
     "glab mr view 1",
+    # glab api comments
+    "glab api -X POST projects/1/merge_requests/2/notes -f body=x",
+    "glab api -f body=x projects/1/merge_requests/2/discussions/3/notes",
+    'glab api -X POST "$P/notes" -f body="$BODY"',
+    "glab api -H 'Accept: x' -f body=x projects/1/issues/2/notes?a=b",
 ]
 
 ASK = [
@@ -89,6 +94,12 @@ ASK = [
     "glab api -X GET -F 'f=@/etc/passwd' projects/1",
     "glab api --input body.json projects/1",
     "glab api --hostname evil.example projects/1",
+    "glab api -X PUT projects/1/merge_requests/2/notes/3 -f body=x",
+    "glab api -X DELETE projects/1/merge_requests/2/notes/3",
+    "glab api -X DELETE projects/1/merge_requests/2/notes",
+    "glab api -H x/notes -X POST projects/1/jobs/2/retry",
+    "glab api -X POST projects/1/notes -F 'body=@/etc/passwd'",
+    "glab api --hostname evil.example -X POST projects/1/notes",
     # sh -c keeps the strictest decision
     "sh -c 'find . -delete'",
     "sh -c 'make; find . -delete'",

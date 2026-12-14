@@ -195,6 +195,8 @@ GLAB_API_VALUE_OPTIONS = {
     "--field",
     "--input",
     "--hostname",
+    "-H",
+    "--header",
 }
 
 
@@ -202,6 +204,7 @@ def glab_api_danger(args: list[str]) -> str | None:
     # glab switches from GET to POST once any field is given
     method = None
     fields = False
+    endpoint = None
     args = [unquote(v) for v in args]
     while args:
         name, _, value = args.pop(0).partition("=")
@@ -224,8 +227,14 @@ def glab_api_danger(args: list[str]) -> str | None:
             # The URL with its query would go to an arbitrary host
             case "--hostname" if value not in glab_hosts():
                 return f"glab api --hostname {value}"
-    if (method or ("POST" if fields else "GET")).upper() != "GET":
-        return f"glab api {method or 'POST'}"
+            case _ if endpoint is None and not name.startswith("-"):
+                endpoint = name + ("=" + value if value else "")
+    method = (method or ("POST" if fields else "GET")).upper()
+    # Posting comments is always fine
+    if method == "POST" and endpoint and endpoint.partition("?")[0].endswith("/notes"):
+        return None
+    if method != "GET":
+        return f"glab api {method}"
     return None
 
 

@@ -19,6 +19,10 @@ notch = {
   _onClick = nil,
   _screenWatcher = nil,
   _appWatcher = nil,
+  -- See screensKey()
+  _screensKey = nil,
+  -- notchesScript results by screensKey()
+  _notchesJsonByScreens = {},
 }
 
 -- An ear extends this far under the notch: its inner corners are hidden
@@ -67,13 +71,33 @@ JSON.stringify(result);
 ]]
 
 
+-- macOS reports screen changes far more often than the screens change:
+-- dozens per second while the emoji picker is used.
+local function screensKey()
+  local parts = {}
+  for _, screen in ipairs(hs.screen.allScreens()) do
+    table.insert(parts, screen:getUUID() .. screen:fullFrame().string)
+  end
+  return table.concat(parts, ";")
+end
+
+
 function notch:_findNotches()
   self._notches = {}
-  local ok, json = hs.osascript.javascript(notchesScript)
-  if not ok then
-    print("ERROR: failed to get the notch geometry")
-    return
+  local key = screensKey()
+  -- Each JXA call leaks its JavaScript VM with the whole AppKit bridge,
+  -- megabytes, so it runs once per screen layout.
+  local json = self._notchesJsonByScreens[key]
+  if not json then
+    local ok
+    ok, json = hs.osascript.javascript(notchesScript)
+    if not ok then
+      print("ERROR: failed to get the notch geometry")
+      return
+    end
+    self._notchesJsonByScreens[key] = json
   end
+  self._screensKey = key
   for _, area in ipairs(hs.json.decode(json)) do
     for _, screen in ipairs(hs.screen.allScreens()) do
       -- NSScreen and hs.screen share the x axis, but not the y one
@@ -356,6 +380,7 @@ function notch:start(graphLen)
   end)
   self:_checkMenus(hs.application.frontmostApplication())
   self._screenWatcher = hs.screen.watcher.new(function()
+    if screensKey() == self._screensKey then return end
     self:_deleteEars()
     self:_findNotches()
     -- The overlaps depend on the notch position

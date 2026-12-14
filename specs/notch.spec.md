@@ -30,7 +30,11 @@ Status: done.
   `auxiliaryTopLeftArea` and `auxiliaryTopRightArea` are the menu bar parts
   at its sides, so the notch is the gap between them. Read through
   `hs.osascript.javascript()` on start and on screen changes, and matched
-  to `hs.screen` by x, the axis they share. On the current MacBook: the
+  to `hs.screen` by x, the axis they share. Each call leaks its JavaScript
+  VM with the AppKit bridge, megabytes, and macOS reports dozens of screen
+  changes per second while the emoji picker is used: the result is cached
+  by the screens' UUIDs and frames, and a change that keeps them is
+  ignored. On the current MacBook: the
   left area ends at x = 771.5, the right one starts at 956.5, so the notch
   is 185 pt wide, the areas are 32 pt high and the menu bar 33 pt.
 - **Ears**: two black shapes of the notch height, one on each side of it,

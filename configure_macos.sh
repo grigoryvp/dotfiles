@@ -1515,6 +1515,8 @@ _configure_1mcp() {
   path="$HOME/dotfiles/1mcp:$HOME/.local/bin:$HOME/.local/share/mise/shims"
   path="$path:/opt/homebrew/bin:/usr/bin:/bin"
   mkdir -p "$HOME/Library/LaunchAgents"
+  # Without async loading HTTP waits for all backends, and on the first run
+  # app_bridge.py launches the apps to fill its cache, which takes ~1 min.
   cat > "$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
@@ -1530,6 +1532,7 @@ _configure_1mcp() {
     <string>--port</string><string>3050</string>
     <string>--external-url</string><string>http://127.0.0.1:3050</string>
     <string>--enable-auth</string>
+    <string>--enable-async-loading</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict><key>PATH</key><string>$path</string></dict>

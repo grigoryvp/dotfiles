@@ -676,6 +676,9 @@ EOF
 
 # The "keep in dock" icons, in the order they are shown. Finder is not a part
 # of "persistent-apps" and is always shown first, so these land after it.
+# Docker.app itself is a background-only launcher that ignores clicks once
+# running; the dashboard app nested in it opens its window and also starts
+# the backend.
 _dock_apps() {
   cat <<'EOF'
 /Applications/Anki.app
@@ -693,7 +696,7 @@ _dock_apps() {
 /Applications/Claude.app
 /Applications/Notion.app
 /Applications/Linear.app
-/Applications/Docker.app
+/Applications/Docker.app/Contents/MacOS/Docker Desktop.app
 /Applications/Tailscale.app
 /System/Applications/System Settings.app
 /Applications/iTerm.app

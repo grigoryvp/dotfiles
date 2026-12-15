@@ -405,6 +405,7 @@ dateutil
 Dawnbreaker
 DBA
 DBAPI
+dbeaver
 dbname
 dbt
 dcmake

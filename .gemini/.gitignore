@@ -22,4 +22,5 @@
 /antigravity-cli/last_check.timestamp
 /antigravity-cli/log/
 /antigravity-cli/presence/
+/antigravity-cli/telemetry_force_disabled
 /antigravity-cli/updater/

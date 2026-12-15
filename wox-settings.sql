@@ -19,6 +19,16 @@ INSERT OR REPLACE INTO wox_settings(key,value) VALUES('ShowTray','false');
 -- Anonymous usage telemetry: daily presence ping to wox-telemetry.qlf.workers.dev.
 INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableAnonymousUsageStats','false');
 
+-- Seasonal launcher animations (falling snow, icicles), on by default since 2.5.2.
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('HolidayDecorations','false');
+
+-- Live info (a clock by default) beside the query box.
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableGlance','false');
+
+-- Wox Doctor checks hidden from the launcher toolbar, as a JSON array of check
+-- types. Disabling the Doctor plugin does not help: the core runs the checks.
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('IgnoredDoctorChecks','["accessibility"]');
+
 -- File Search: its FSEvents indexer re-scans the whole home directory in a loop
 -- when a busy tree (e.g. a local ClickHouse data volume) overflows the event
 -- queue, pinning a CPU core.

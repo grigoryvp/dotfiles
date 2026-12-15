@@ -199,7 +199,10 @@ GLAB_API_VALUE_OPTIONS = {
     "--header",
 }
 
-GLAB_API_POST_ALLOWED = re.compile(r"/notes$|(?:^|/)jobs/[^/]+/play$")
+GLAB_API_ALLOWED = {
+    "POST": re.compile(r"/notes$|(?:^|/)jobs/[^/]+/play$"),
+    "PUT": re.compile(r"/notes/\d+$"),
+}
 
 
 def glab_api_danger(args: list[str]) -> str | None:
@@ -232,12 +235,9 @@ def glab_api_danger(args: list[str]) -> str | None:
             case _ if endpoint is None and not name.startswith("-"):
                 endpoint = name + ("=" + value if value else "")
     method = (method or ("POST" if fields else "GET")).upper()
-    # Posting comments and starting manual jobs is always fine
-    if (
-        method == "POST"
-        and endpoint
-        and GLAB_API_POST_ALLOWED.search(endpoint.partition("?")[0])
-    ):
+    # Posting or editing comments and starting manual jobs is always fine
+    allowed = GLAB_API_ALLOWED.get(method)
+    if allowed and endpoint and allowed.search(endpoint.partition("?")[0]):
         return None
     if method != "GET":
         return f"glab api {method}"

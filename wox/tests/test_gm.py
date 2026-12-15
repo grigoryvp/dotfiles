@@ -77,10 +77,10 @@ def test_create_needs_a_valid_name(run_query):
     assert not results[0].actions
 
 
-def test_fetch_needs_a_url(run_query):
+def test_fetch_without_url_picks_a_clone(run_query):
     results, invoked = run_query(gm, "gm", "fetch", "  ")
-    assert invoked == []
-    assert results[0].title == "gm fetch <url>"
+    assert invoked == ["gm_fetch_pick()"]
+    assert results[0].title == "gm fetch"
 
 
 def test_select_command_changes_query(run_query, monkeypatch):
@@ -115,6 +115,7 @@ def test_rpc_parameters(run_query):
         if name != "status":
             invoked += run_query(gm, "gm", name, searches.get(name, ""))[1]
     assert len(invoked) == len(gm.COMMANDS) - 1
+    invoked += run_query(gm, "gm", "fetch")[1]
     for expression in invoked:
         name, _, args = expression.partition("(")
         assert rpcs[name] == set(re.findall(r'(\w+): "', args)), expression

@@ -12,7 +12,7 @@
 #   "Commands": [
 #     {"Command": "new", "Description": "Create a worktree and its iTerm tab"},
 #     {"Command": "create", "Description": "Create a private repo and its worktree"},
-#     {"Command": "fetch", "Description": "Clone a repo by URL into ~/git"},
+#     {"Command": "fetch", "Description": "Clone a repo by URL into ~/git or update a clone"},
 #     {"Command": "rm", "Description": "Remove a worktree and its iTerm tab"},
 #     {"Command": "merge", "Description": "Merge a worktree into the default branch and remove it"},
 #     {"Command": "go", "Description": "Switch to a worktree's iTerm tab"},
@@ -51,7 +51,7 @@ ICON = WoxImage.new_emoji("🌳")
 COMMANDS = {
     "new": "Create a worktree and its iTerm tab",
     "create": "Create a private repo and its worktree",
-    "fetch": "Clone a repo by URL into ~/git",
+    "fetch": "Clone a repo by URL into ~/git or update a clone",
     "rm": "Remove a worktree and its iTerm tab",
     "merge": "Merge a worktree into the default branch and remove it",
     "go": "Switch to a worktree's iTerm tab",
@@ -242,17 +242,25 @@ class GitManager:
 
     # The iTerm script parses the URL and reports what it can't clone.
     def fetch_result(self, url: str) -> Result:
-        if not url:
-            return Result(title="gm fetch <url>", sub_title="Type a URL", icon=ICON)
+        if url:
+            expression = f"gm_fetch(url: {iterm_string(url)})"
+            title = f"gm fetch {url}"
+            sub_title = "Clone into ~/git without a worktree"
+        else:
+            expression = "gm_fetch_pick()"
+            title = "gm fetch"
+            sub_title = (
+                "Pick a clone in ~/git to update, or type a URL to clone into ~/git"
+            )
 
         async def run(ctx: Context, _: ActionContext) -> None:
-            error = await invoke_iterm(f"gm_fetch(url: {iterm_string(url)})")
+            error = await invoke_iterm(expression)
             if error:
                 await self.api.notify(ctx, f"gm fetch: {error}")
 
         return Result(
-            title=f"gm fetch {url}",
-            sub_title="Clone into ~/git without a worktree",
+            title=title,
+            sub_title=sub_title,
             icon=ICON,
             actions=[ResultAction(name="Fetch", action=run)],
         )

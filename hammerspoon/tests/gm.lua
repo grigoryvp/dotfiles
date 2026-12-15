@@ -47,6 +47,14 @@ assert(#rows == 1 and rows[1].text == "No worktrees" and rows[1].unfiltered)
 assert(rows[1].path == nil)
 
 
+rows = gm:_cloneChoices({"github.com/o/r", "x.org/g/s/r"})
+assert(rows[1].text == "o/r" and rows[1].id == "github.com/o/r")
+assert(rows[2].text == "g/s/r" and rows[2].subText == "x.org")
+rows = gm:_cloneChoices({})
+assert(#rows == 1 and rows[1].text == "No clones" and rows[1].unfiltered)
+assert(rows[1].id == nil)
+
+
 gm._newProject = "github.com/o/r"
 assert(gm:_branchChoices("  feat/x ")[1].text == "feat/x")
 assert(gm:_branchChoices("   ")[1].text == "new")
@@ -163,6 +171,19 @@ archiveConfirm.complete(archiveConfirm.rows[2])
 assert(invoked[#invoked] == [[gm_archive_done(project: "github.com/o/b")]])
 
 
+gm:showFetch({"github.com/o/a", "x.org/g/b"})
+local fetch = gm._fetchChooser
+assert(fetch.shown and texts(fetch.rows) == "o/a,g/b")
+fetch.queryChanged("x.org")
+assert(texts(fetch.rows) == "g/b")
+fetch.complete(fetch.rows[1])
+assert(invoked[#invoked] == [[gm_fetch_done(clone: "x.org/g/b")]])
+gm:showFetch({})
+count = #invoked
+fetch.complete(fetch.rows[1])
+assert(#invoked == count)
+
+
 gm:showNew()
 local new = gm._newChooser
 count = #invoked
@@ -186,7 +207,7 @@ restoreHs()
 for _, name in ipairs({
   "_newChooser", "_branchChooser", "_goChooser", "_rmChooser",
   "_rmConfirmChooser", "_mergeChooser", "_archiveChooser",
-  "_archiveConfirmChooser"
+  "_archiveConfirmChooser", "_fetchChooser"
 }) do
   gm[name] = nil
 end

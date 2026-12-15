@@ -10,6 +10,7 @@ gm = {
   _mergeFailedChooser = nil,
   _archiveChooser = nil,
   _archiveConfirmChooser = nil,
+  _fetchChooser = nil,
   -- Unfiltered rows of the choosers we filter ourselves, by chooser
   _allChoices = {},
   -- "<host>/<path>" picked in _newChooser, waiting for a branch
@@ -405,4 +406,42 @@ function gm:_showArchiveConfirm(project)
   })
   self._archiveConfirmChooser:query("")
   self._archiveConfirmChooser:show()
+end
+
+
+-- Clones come from iterm/Scripts/AutoLaunch/gm.py as "<host>/<path>"
+function gm:_cloneChoices(clones)
+  local choices = {}
+  for _, clone in ipairs(clones) do
+    local host, path = clone:match("^([^/]+)/(.+)$")
+    table.insert(choices, {
+      text = path,
+      subText = self:_hostText(host),
+      id = clone
+    })
+  end
+  if #choices == 0 then
+    choices = {{
+      text = "No clones",
+      subText = "Clone one with gm fetch <url>",
+      unfiltered = true
+    }}
+  end
+  return choices
+end
+
+
+function gm:showFetch(clones)
+  if not self._fetchChooser then
+    self._fetchChooser = hs.chooser.new(function(choice)
+      if choice and choice.id then
+        self:_invokeIterm(
+          "gm_fetch_done(clone: " .. self:_itermString(choice.id) .. ")"
+        )
+      end
+    end)
+    self._fetchChooser:placeholderText("Clone to update")
+    self:_filterOnQuery(self._fetchChooser)
+  end
+  self:_showFiltered(self._fetchChooser, self:_cloneChoices(clones))
 end

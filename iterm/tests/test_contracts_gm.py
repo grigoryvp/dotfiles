@@ -40,7 +40,7 @@ def test_lua_calls_registered_rpcs():
     rpcs = rpc_params()
     # Guards the parsing itself.
     assert ("gm_new_done", {"project", "branch"}) in calls
-    assert len({name for name, _ in calls}) == 6
+    assert len({name for name, _ in calls}) == 7
     for name, params in calls:
         assert rpcs.get(name) == params, name
 

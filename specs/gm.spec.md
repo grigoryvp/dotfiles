@@ -31,7 +31,8 @@ with first-class access to tabs and sessions.
 - `gm create <name>` (done): creates a private GitHub repo and continues
   as `gm new` with branch `new`.
 - `gm fetch <url>` (done, not tested end to end): clones a repo into
-  `~/git` only, to read its code before (or instead of) `gm new`.
+  `~/git` only, to read its code before (or instead of) `gm new`. Without
+  a URL, picks a clone in `~/git` and updates it.
 - `gm rm` (done): removes a worktree and closes its tab.
 - `gm merge` (done): merges a worktree's branch into the default one,
   pushes it, then removes the worktree as `gm rm` does.
@@ -79,7 +80,19 @@ iTerm script: RPC gm_create(name) -> gh repo create, then as gm_new_done()
 ```
 
 `gm fetch` is the same with `gm_fetch(url: "<url>")`; the URL is passed as
-typed and parsed by the iTerm script.
+typed and parsed by the iTerm script. Without a URL the iTerm script lists
+the clones, as `gm go` lists worktrees:
+
+```
+Wox (gm fetch, Enter)
+  -> osascript: invoke API expression "gm_fetch_pick()"
+iTerm script: RPC gm_fetch_pick() -> clones in ~/git
+  -> HTTP POST localhost:2020 {"command": "gm_fetch", "clones":
+       ["<host>/<path>", ...]}
+Hammerspoon: gm:showFetch(clones) -> hs.chooser
+  -> invoke API expression "gm_fetch_done(clone: \"<host>/<path>\")"
+iTerm script: RPC gm_fetch_done(clone) -> update the clone
+```
 
 `gm go` follows the same chain with `gm_go()`, except that the iTerm script
 first collects the worktrees and passes them in the HTTP request, since the
@@ -289,8 +302,8 @@ below). Dismissing either chooser or a failure does nothing.
   `repo clone` has no `--hostname`, the host goes in `GH_HOST` and
   `GITLAB_HOST`, each CLI reading only its own. A
   failure prints the CLI's stderr to the Script Console. A clone is only a
-  cache to make worktrees from and to read code in: no command lists it,
-  opens a tab in it or removes it.
+  cache to make worktrees from and to read code in: only `gm fetch` lists
+  it, no command opens a tab in it or removes it.
 - **Worktree** (done): the branch name is checked with `git check-ref-format
   --branch` (which also rejects a leading `-`). Then `git worktree prune`
   drops entries whose directory was deleted by hand, and if `git worktree
@@ -402,7 +415,11 @@ below). Dismissing either chooser or a failure does nothing.
   `updated`. Either way the clone's path is copied to the clipboard with
   `pbcopy`. Neither
   the project list nor `gm new` learns about it: `gm new` reuses the clone
-  only if the project is in the cache anyway.
+  only if the project is in the cache anyway. Without a URL the chooser
+  lists the clones (`find_clones()`) as `<path>` with the host as colored
+  subtext, filtered as described under **Filtering**; the picked one comes
+  back over RPC, so it is updated as above only if it is one of them. No
+  clones show a single "No clones" row.
 - **`gm go`** (done): the chooser lists the worktrees in `~/Documents`,
   i.e. the linked worktrees of all clones in `~/git` (`git worktree list
   --porcelain` minus its first entry, the clone itself), collected

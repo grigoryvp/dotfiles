@@ -863,3 +863,45 @@ def test_go_activates_restored_tab(worktrees, monkeypatch, posts):
     assert finish["ok"] is True
     assert restored.active
     assert len(window.tabs) == 2
+
+
+def test_clone_projects(remote):
+    (gm.CLONES_DIR / "x.org" / "g" / "s" / "r" / ".git").mkdir(parents=True)
+    assert gm.clone_projects() == ["github.com/o/r", "x.org/g/s/r"]
+
+
+@pytest.fixture
+def clipboard(monkeypatch) -> list[str]:
+    copied: list[str] = []
+
+    async def copy(text: str) -> None:
+        copied.append(text)
+
+    monkeypatch.setattr(gm, "copy_to_clipboard", copy)
+    return copied
+
+
+def test_fetch_done_updates_the_clone(
+    remote, cli_configs, clipboard, monkeypatch, posts
+):
+    pushed = commit(remote.seed, "late")
+    git("-C", remote.seed, "push", "-q", "origin", "main")
+    window = FakeWindow([])
+    finish = run_rpc(
+        monkeypatch, posts, [window], "gm_fetch_done", clone="github.com/o/r"
+    )
+    assert (finish["ok"], finish["text"]) == (True, "updated")
+    assert git("-C", remote.clone, "rev-parse", "HEAD") == pushed
+    assert clipboard == [str(remote.clone)]
+
+
+def test_fetch_done_refuses_other_paths(
+    remote, cli_configs, clipboard, monkeypatch, posts
+):
+    window = FakeWindow([])
+    for clone in ["github.com/o", "github.com/o/r/../r", str(remote.clone)]:
+        posts.clear()
+        finish = run_rpc(monkeypatch, posts, [window], "gm_fetch_done", clone=clone)
+        assert finish["ok"] is False, clone
+        assert logged(posts)[-1].endswith(f": not a clone: {clone}")
+    assert clipboard == []

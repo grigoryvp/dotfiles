@@ -663,6 +663,13 @@ function App:startHttpServer()
       gm:showArchive()
       return "", 200, {}
 
+    elseif json.command == "gm_fetch" then
+      if type(json.clones) ~= "table" then
+        return "gm_fetch without clones", 400, {}
+      end
+      gm:showFetch(json.clones)
+      return "", 200, {}
+
     elseif json.command == "gm_go" then
       if type(json.worktrees) ~= "table" then
         return "gm_go without worktrees", 400, {}

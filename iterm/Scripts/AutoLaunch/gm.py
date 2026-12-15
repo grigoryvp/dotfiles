@@ -12,7 +12,8 @@
 #   ~/Documents, merges them into the default branch, removes them after
 #   checking for unpushed work.
 # - New projects: creates private GitHub repos and their first worktree.
-# - Fetch: clones a repo by URL into ~/git only, to read its code.
+# - Fetch: clones a repo by URL into ~/git only, to read its code, or
+#   updates a clone picked in the UI.
 # - Archive: archives projects on GitHub and GitLab.
 # - Tabs: opens a named tab per worktree, types `claude` and the stack's
 #   dependency install there, and closes it when the worktree is removed.
@@ -382,6 +383,11 @@ def find_clones(root: Path | None = None) -> list[Path]:
     return [clone for child in sorted(root.iterdir()) for clone in find_clones(child)]
 
 
+# "<host>/<path>" of each clone, for hammerspoon/gm.lua.
+def clone_projects() -> list[str]:
+    return [str(clone.relative_to(CLONES_DIR)) for clone in find_clones()]
+
+
 # (path, branch) pairs of linked worktrees; branch is None when detached.
 # Git lists the clone itself first, but clones are only a cache to make
 # worktrees from.
@@ -578,6 +584,11 @@ async def update_clone(repo: Path, cli: str | None) -> bool:
         return False
     # Detached, since git checks out a branch in one worktree only.
     return await run_cli(*git, "switch", "--detach", "origin/HEAD") is not None
+
+
+async def copy_to_clipboard(text: str) -> None:
+    proc = await asyncio.create_subprocess_exec("pbcopy", stdin=asyncio.subprocess.PIPE)
+    await proc.communicate(text.encode())
 
 
 def tab_branch(repo: str, branch: str | None, worktree: Path) -> str:
@@ -815,11 +826,19 @@ async def main(connection):
         repo = await ensure_clone(host, path, cli, url)
         if repo is None or existed and not await update_clone(repo, cli):
             return
-        proc = await asyncio.create_subprocess_exec(
-            "pbcopy", stdin=asyncio.subprocess.PIPE
-        )
-        await proc.communicate(str(repo).encode())
+        await copy_to_clipboard(str(repo))
         await finish_command("updated" if existed else "")
+
+    async def fetch_clone(project: str):
+        # The path comes over RPC, so only clones in ~/git qualify.
+        if project not in clone_projects():
+            report(f"not a clone: {project}")
+            return
+        repo = CLONES_DIR / project
+        if not await update_clone(repo, host_cli(project.split("/", 1)[0])):
+            return
+        await copy_to_clipboard(str(repo))
+        await finish_command("updated")
 
     async def archive_project(project: str):
         host, path = project.split("/", 1)
@@ -913,6 +932,21 @@ async def main(connection):
     async def gm_fetch(url: str):
         parsed = parse_repo_url(url)
         run_command(f"gm FETCH {parsed[1] if parsed else url}", fetch_project(url))
+
+    async def show_clones():
+        # Walking ~/git and urlopen() block the API connection.
+        clones = await asyncio.to_thread(clone_projects)
+        await asyncio.to_thread(call_hammerspoon, "gm_fetch", clones=clones)
+
+    # Called by wox/plugins/single-file/gm.py for gm fetch without a URL.
+    @iterm2.RPC
+    async def gm_fetch_pick():
+        run_in_background(show_clones())
+
+    # Called by hammerspoon/gm.lua with "<host>/<path>" of the picked clone.
+    @iterm2.RPC
+    async def gm_fetch_done(clone: str):
+        run_command(f"gm FETCH {clone.split('/', 1)[-1]}", fetch_clone(clone))
 
     async def refresh_now():
         progress("refreshing projects")
@@ -1034,6 +1068,8 @@ async def main(connection):
     await gm_new_done.async_register(connection)
     await gm_create.async_register(connection)
     await gm_fetch.async_register(connection)
+    await gm_fetch_pick.async_register(connection)
+    await gm_fetch_done.async_register(connection)
     await gm_refresh.async_register(connection)
     await gm_archive.async_register(connection)
     await gm_archive_done.async_register(connection)

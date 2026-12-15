@@ -19,6 +19,23 @@ INSERT OR REPLACE INTO wox_settings(key,value) VALUES('ShowTray','false');
 -- Anonymous usage telemetry: daily presence ping to wox-telemetry.qlf.workers.dev.
 INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableAnonymousUsageStats','false');
 
+-- Self-update: downloads the DMG in the background every 6 hours and checks
+-- it only against an MD5 from the same unsigned manifest, with no codesign
+-- check. Homebrew updates the cask instead.
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableAutoUpdate','false');
+
+-- Daily backup of the user data dir: it skips symlinks, so with '~/.wox/wox-user'
+-- linked to dotfiles it copies nothing and retries hourly. When it did work,
+-- it kept extra copies of clipboard and query history in '~/.wox/backup'.
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableAutoBackup','false');
+
+-- Selection hotkey: when the Accessibility API returns nothing, Wox simulates
+-- Cmd+C and leaves the selection in the clipboard. An empty value registers
+-- no hotkey; the Selection plugin only adds actions and stays enabled.
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('SelectionHotkey@windows','');
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('SelectionHotkey@darwin','');
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('SelectionHotkey@linux','');
+
 -- Seasonal launcher animations (falling snow, icicles), on by default since 2.5.2.
 INSERT OR REPLACE INTO wox_settings(key,value) VALUES('HolidayDecorations','false');
 
@@ -66,5 +83,14 @@ INSERT OR REPLACE INTO plugin_settings(plugin_id,key,value) VALUES('b8f3d4e5-6c7
 -- Quick Jump: installs a global keyboard tap while Finder or a file dialog is active.
 INSERT OR REPLACE INTO plugin_settings(plugin_id,key,value) VALUES('6cde8bec-3f19-44f6-8a8b-d3ba3712d04e','Disabled','true');
 
--- Dictation: runs idle reaper tickers even when dictation is never used.
-INSERT OR REPLACE INTO plugin_settings(plugin_id,key,value) VALUES('a3f7b8c2-d1e4-4f6a-9b0c-7e2d1a5f8b3e','Disabled','true');
+-- Shell: runs '> command' via the shell on Enter. Wox 2.5.2 and earlier accept
+-- unauthenticated deeplinks on the loopback control port, so a web page can
+-- prefill a command and leave one Enter to run it.
+INSERT OR REPLACE INTO plugin_settings(plugin_id,key,value) VALUES('8a4b5c6d-7e8f-9a0b-1c2d-3e4f5a6b7c8d','Disabled','true');
+
+-- AI Chat: once an AI provider is configured, the model gets bash, write and
+-- edit tools that run without per-call approval.
+INSERT OR REPLACE INTO plugin_settings(plugin_id,key,value) VALUES('a9cfd85a-6e53-415c-9d44-68777aa6323d','Disabled','true');
+
+-- AI Command: sends the selected text to the configured AI provider.
+INSERT OR REPLACE INTO plugin_settings(plugin_id,key,value) VALUES('c9910664-1c28-47ae-bad6-e7332a02d471','Disabled','true');

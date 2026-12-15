@@ -1,6 +1,8 @@
-/notes/
-/screenshots/
-/settings/
-/themes/
-/plugins/scripts/
-/wox.db
+# This is Wox's live user data dir: allow-list what is kept in git so that
+# data written by newer Wox versions stays out by default.
+/*
+!/.gitignore
+!/tests/
+!/plugins/
+/plugins/*
+!/plugins/single-file/

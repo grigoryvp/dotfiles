@@ -59,19 +59,8 @@ _configure_wox() {
   if ! _wox_db_ready "$db"; then
     open -a Wox
     i=0
-    while [ $i -lt 100 ]; do
-      port=$(cat "$HOME/.wox/wox.lock" 2>/dev/null)
-      addr="http://127.0.0.1:$port/ping"
-      if [ -n "$port" ] && curl -sf -m 1 "$addr" >/dev/null; then
-        break
-      fi
-      sleep 0.2
-      i=$((i+1))
-    done
-    # The control port answers before the schema is written.
-    i=0
     while ! _wox_db_ready "$db"; do
-      if [ $i -ge 100 ]; then
+      if [ $i -ge 200 ]; then
         echo "❌ Wox did not create the schema in '$db', aborting" >&2
         exit 1
       fi

@@ -16,6 +16,14 @@ INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableAutostart@darwin','
 -- space. Hiding it leaves the app running.
 INSERT OR REPLACE INTO wox_settings(key,value) VALUES('ShowTray','false');
 
+-- Launcher window: the defaults re-show the last query and recent items on
+-- open and keep the window up after focus moves away, which exposes them
+-- during screen sharing.
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('LaunchMode','fresh');
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('StartPage','blank');
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('HideOnLostFocus','true');
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('HideOnStart','true');
+
 -- Anonymous usage telemetry: daily presence ping to wox-telemetry.qlf.workers.dev.
 INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableAnonymousUsageStats','false');
 

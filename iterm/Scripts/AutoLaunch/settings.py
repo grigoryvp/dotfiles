@@ -49,6 +49,8 @@ BOLD = iterm2.Color(0xF3, 0xD9, 0xBE)
 # tab branch (a git ref) and job lines.
 LINK = iterm2.Color(0x66, 0xB2, 0xFF)
 COMMENT = iterm2.Color(0x6B, 0x82, 0x99)
+# The settings editor treats "custom." slots as user-added lines.
+SEPARATOR_SLOT = "custom.separator"
 # PostScript name of "JetBrainsMono Nerd Font Mono", as iTerm2 stores it.
 FONT = "JetBrainsMonoNFM-Regular 15"
 INITIAL_DIRECTORY = iterm2.InitialWorkingDirectory.INITIAL_WORKING_DIRECTORY_RECYCLE
@@ -81,8 +83,10 @@ PROFILE_KEYS = {
     "Cursor Blink Fade In Curve": 2,  # Ease out
     "Cursor Blink Fade Out Curve": 1,  # Ease in
     "Show Rich Tab Content": True,
-    # The default layout minus "builtin.directory".
+    # The default layout minus "builtin.directory", plus a separator line on
+    # top: the Minimal theme draws no lines between vertical tabs.
     "Tab Content Layout": [
+        {"id": SEPARATOR_SLOT, "size": "small"},
         {"id": "builtin.title", "size": "regular"},
         {"id": "builtin.subtitle", "size": "small"},
         {"id": "builtin.job", "size": "small"},
@@ -96,6 +100,9 @@ PROFILE_KEYS = {
     # legible. Explicit colors aren't dimmed; the background marks the
     # selected tab. The job line keeps its status in the program's color.
     "Tab Content Lines": {
+        # Box-drawing glyphs fill their advance, so they join into a solid
+        # line. Longer than the tab bar would end in an ellipsis.
+        SEPARATOR_SLOT: {"text": "─" * 21, "bold": True},
         "builtin.title": {"color": FOREGROUND.get_dict()},
         "builtin.subtitle": {"color": LINK.get_dict()},
         "builtin.job": {"color": COMMENT.get_dict()},

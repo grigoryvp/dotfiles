@@ -642,12 +642,9 @@ test(function()
   assert(html:find("function showTab(", 1, true))
   assert(ui:find('"render("', 1, true) and ui:find([["showTab(']], 1, true))
   -- The ears open the tabs by these names
-  local opened, openedCount = captures(init, 'toggle%("(%w+)"')
-  local left, right = init:match('isLeft and "(%w+)" or "(%w+)"')
-  assert(openedCount >= 2 and left and right)
-  opened[left] = true
-  opened[right] = true
-  assertSubset(opened, tabs, "tab")
+  local left, right = init:match('toggle%(isLeft and "(%w+)" or "(%w+)"')
+  assert(left and right)
+  assertSubset({[left] = true, [right] = true}, tabs, "tab")
 end)
 
 

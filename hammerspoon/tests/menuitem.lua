@@ -22,9 +22,14 @@ assert(elements[4].fillColor == c2)
 
 
 local menus = {}
+local clicks = {}
 replaceHs(hs.menubar, "new", function(_, name)
   local item = HsMenubar:new()
   function item:setMenu(submenu) menus[name] = submenu end
+  function item:setClickCallback(fn) clicks[name] = fn end
+  -- As in Hammerspoon, the item is created anew without the callback
+  function item:returnToMenuBar() clicks[name] = nil end
+  function item:frame() return {x = 10, y = 0, w = 20, h = 24} end
   return item
 end)
 local mi = menuitem:new()
@@ -42,11 +47,32 @@ local m = menus.battery
 assert(#m == 3)
 assert(m[1].title == "Turn on lights (2)" and m[1].disabled == true)
 assert(m[2].title == "-")
--- The graph items open the same menu
+-- The CPU graph opens the same menu, the ping graphs open the
+-- observability window as the ears do
 assert(menus.cpu == m)
+assert(menus.router == nil and menus.inet == nil)
 m[3].fn({}, m[3])
 m[3].fn({}, m[3])
 assert(checks[1] == true and checks[2] == false and #checks == 2)
 assert(m[3].checked == false)
 mi:setSubmenuItemEnabled(2, true)
 assert(m[1].disabled == false)
+
+local earClicks = {}
+mi:setEarClickCallback(function(isLeft, anchor)
+  table.insert(earClicks, {isLeft = isLeft, anchor = anchor})
+end)
+-- Shown after the callback is set, as on start
+mi._attentionItem:show("3d")
+mi._taskItem:show("x")
+mi:setNetGraphs({}, {}, 10)
+replaceHs(hs.mouse, "getCurrentScreen", function() return "screen" end)
+for _, name in ipairs({"attention", "router", "task", "inet"}) do
+  clicks[name]()
+end
+restoreHs()
+assert(#earClicks == 4)
+assert(earClicks[1].isLeft and earClicks[2].isLeft)
+assert(not earClicks[3].isLeft and not earClicks[4].isLeft)
+local anchor = earClicks[2].anchor
+assert(anchor.x == 20 and anchor.y == 24 and anchor.screen == "screen")

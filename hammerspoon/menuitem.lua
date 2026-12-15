@@ -133,6 +133,16 @@ function menuitem.showUnlessFullscreen(canvas)
 end
 
 
+-- Shows a hidden GraphItem or TextItem back. returnToMenuBar() creates
+-- the item anew: with a default name, and with the menu but without the
+-- click callback.
+local function returnToMenuBar(inst)
+  inst._item:returnToMenuBar()
+  inst._item:autosaveName(inst._name)
+  if inst._onClick then inst._item:setClickCallback(inst._onClick) end
+end
+
+
 -- An item whose icon is a transparent placeholder: the graph is drawn over
 -- it by a canvas whose bars change in place, while a new icon every second
 -- took half of our CPU time.
@@ -168,9 +178,7 @@ function GraphItem:set(graph_data, max_len)
     return
   end
   if not self._graph then
-    self._item:returnToMenuBar()
-    -- The item is created anew with a default name
-    self._item:autosaveName(self._name)
+    returnToMenuBar(self)
   end
   if not self._graph or self._graph.max_len ~= max_len then
     local placeholder = hs.canvas.new({
@@ -240,9 +248,7 @@ function TextItem:show(text)
     self._item:removeFromMenuBar()
   else
     if not self._shown then
-      self._item:returnToMenuBar()
-      -- See GraphItem:set()
-      self._item:autosaveName(self._name)
+      returnToMenuBar(self)
     end
     self._item:setTitle(hs.styledtext.new(text, {font = titleFont}))
   end
@@ -293,8 +299,6 @@ end
 function menuitem:_setMenu()
   self._item:setMenu(self._submenu)
   self._cpuItem._item:setMenu(self._submenu)
-  self._inetItem._item:setMenu(self._submenu)
-  self._routerItem._item:setMenu(self._submenu)
   self._prefixItem._item:setMenu(self._submenu)
 end
 
@@ -526,21 +530,27 @@ end
 
 
 -- "fn" gets the point under the item, as notch:setClickCallback() does
-local function setAnchoredClick(item, fn)
-  item:setClickCallback(function()
-    local f = item:frame()
+local function setAnchoredClick(inst, fn)
+  inst._onClick = function()
+    local f = inst._item:frame()
     fn({x = f.x + f.w / 2, y = f.y + f.h, screen = hs.mouse.getCurrentScreen()})
-  end)
+  end
+  inst._item:setClickCallback(inst._onClick)
 end
 
 
-function menuitem:setTaskClickCallback(fn)
-  setAnchoredClick(self._taskItem._item, fn)
-end
-
-
-function menuitem:setAttentionClickCallback(fn)
-  setAnchoredClick(self._attentionItem._item, fn)
+-- Same as notch:setClickCallback(): the items get the side of the ear
+-- whose content they show
+function menuitem:setEarClickCallback(fn)
+  local sides = {
+    {self._attentionItem, true},
+    {self._routerItem, true},
+    {self._taskItem, false},
+    {self._inetItem, false},
+  }
+  for _, side in ipairs(sides) do
+    setAnchoredClick(side[1], function(anchor) fn(side[2], anchor) end)
+  end
 end
 
 

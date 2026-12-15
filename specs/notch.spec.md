@@ -111,8 +111,8 @@ or 🔔), then the message notifications and the timer, as before.
 - **Items**: each graph and each ear text is a separate menu bar item; a
   text item is hidden while empty.
 - **Same rules**: the texts, ticking and expiry are those of the ears.
-- **Click**: on the text items opens the observability window as on the
-  ears, at the item; the graph items open the menu, as the CPU graph does.
+- **Click**: on the text and ping graph items opens the observability
+  window at the item, on the tab of the ear that holds them.
 - **Switch**: checked on every heartbeat, so connecting or disconnecting a
   screen with a notch moves the content between the ears and the menu bar.
 

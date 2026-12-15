@@ -207,7 +207,7 @@ _install_doublecmd() {
     echo "Double Commander already installed"
     return 0
   fi
-  ver="1.2.9"
+  ver="1.2.12"
   dmg="doublecmd-$ver.cocoa.aarch64.dmg"
   url="https://sourceforge.net/projects/doublecmd/files/Double%20Commander"
   url="$url/v$ver/$dmg/download"

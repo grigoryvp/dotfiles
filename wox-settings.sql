@@ -22,6 +22,9 @@ INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableAnonymousUsageStats
 -- Seasonal launcher animations (falling snow, icicles), on by default since 2.5.2.
 INSERT OR REPLACE INTO wox_settings(key,value) VALUES('HolidayDecorations','false');
 
+-- Wox Light theme. The default Wox Glass is dark regardless of system appearance.
+INSERT OR REPLACE INTO wox_settings(key,value) VALUES('ThemeId','92dc0ea7-a52f-4b0a-9f0d-7cb36a634860');
+
 -- Live info (a clock by default) beside the query box.
 INSERT OR REPLACE INTO wox_settings(key,value) VALUES('EnableGlance','false');
 

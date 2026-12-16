@@ -741,6 +741,7 @@ Haemorrhage
 hammerspoon
 hanami
 Handmouth
+Hardleather
 Hardlink
 Harpyskin
 harrydowning
@@ -981,6 +982,7 @@ launchanim
 LDR
 leaguestart
 Leatherbound
+Leatherplate
 Leatherscale
 leetcode
 Leld
@@ -1340,6 +1342,7 @@ osascript
 osx
 OTP
 overcap
+Overclad
 overlevel
 oversustain
 oxyde
@@ -1396,6 +1399,7 @@ pixelmator
 Pixelmator
 pkey
 pkpass
+Platemail
 PlatformAoAcOverride
 pluggy
 plutil
@@ -2321,6 +2325,7 @@ zx
 дандер-функций
 датакласс
 датаклассах
+датаклассов
 датаклассы
 датасетах
 датацентрами

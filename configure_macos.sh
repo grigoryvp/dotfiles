@@ -532,6 +532,11 @@ _configure_obs() {
   # 'ln -fs' over a symlink to a dir would create the link inside that dir.
   rm -f "$dir/scenes"
   ln -s ~/dotfiles/obs/scenes "$dir/scenes"
+  # With "Scale to Window" OBS saves "scaling_level" derived from the window
+  # size, which differs per machine, and ignores it on load.
+  git -C ~/dotfiles config filter.obs-scaling.clean \
+    "sed -E 's/(\"scaling_level\": )-?[0-9]+/\\10/'"
+  git -C ~/dotfiles config filter.obs-scaling.smudge cat
   _obs_ini_set Basic SceneCollection main
   _obs_ini_set Basic SceneCollectionFile main
   # Effect hotkeys are plain keys, which must not fire in other apps

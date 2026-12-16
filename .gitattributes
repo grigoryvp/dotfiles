@@ -25,3 +25,6 @@
 *.js    diff=java
 *.ts    diff=java
 *.java  diff=java
+
+# Drops the per-machine OBS preview zoom, see "_configure_obs"
+obs/scenes/main.json filter=obs-scaling

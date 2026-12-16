@@ -75,6 +75,66 @@
         "description": "right cmd to m3 and enter",
                         "manipulators": [
                             {
+                                // The article editor of Telegram Desktop sends
+                                // only on command-enter, ignoring the "send by"
+                                // setting, so chats are set to command-enter too
+                                "conditions": [
+                                    {
+                                        "bundle_identifiers": [
+                                            "^com\\.tdesktop\\.Telegram$"
+                                        ],
+                                        "type": "frontmost_application_if"
+                                    }
+                                ],
+                                "description": "Use right cmd as both 'meta-3' and 'command-enter' key in Telegram",
+                                "from": {
+                                    "key_code": "right_command",
+                                    "modifiers": { "optional": ["any"] }
+                                },
+                                "parameters": { "basic.to_if_held_down_threshold_milliseconds": 500 },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "_m3",
+                                            "value": 1
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "_m3",
+                                            "value": 0
+                                        }
+                                    },
+                                    {
+                                        "set_variable": {
+                                            "name": "_m3_held",
+                                            "value": 0
+                                        }
+                                    }
+                                ],
+                                "to_if_alone": [{
+                                  "key_code": "return_or_enter",
+                                  "modifiers": ["right_command"]
+                                }],
+                                "to_if_held_down": [
+                                    {
+                                        "set_variable": {
+                                            "name": "_m3",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
+                                        "set_variable": {
+                                            "name": "_m3_held",
+                                            "value": 1
+                                        }
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
                                 "description": "Use right cmd as both 'meta-3' and 'enter' key",
                                 "from": {
                                     "key_code": "right_command",
@@ -577,7 +637,8 @@
                                             "^org\\.chromium\\.Chromium$",
                                             "^com\\.google\\.Chrome$",
                                             "^com\\.company\\.doublecmd$",
-                                            "^com\\.mimestream\\.Mimestream$"
+                                            "^com\\.mimestream\\.Mimestream$",
+                                            "^com\\.tdesktop\\.Telegram$"
                                         ],
                                         "file_paths": [
                                           "/wox-ui$"

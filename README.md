@@ -79,6 +79,7 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/grigoryvp/dotfiles/HEAD/co
 # * Disable gestures
 # For Telegram settings
 # * Disable all animations in Battery and Animations → Power saving
+# * Check /Chat Settings/Send with Cmd+Enter
 # For DoubleCommander settings
 # * Disable all confirmations in "/File operations/confirmation"
 # * In /Files views/extra

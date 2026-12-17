@@ -412,6 +412,7 @@ dcmake
 DCR
 DDD
 DDL
+ddtrace
 Debezium
 debuff
 debuffs

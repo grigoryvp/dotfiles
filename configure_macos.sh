@@ -1007,6 +1007,94 @@ _enable_restart_on_freeze() {
   echo "Restart on freeze enabled"
 }
 
+# Screen Sharing for the current user only, reachable only via Tailscale.
+# High Performance mode needs no switch here: the host allows it unless MDM
+# sets "preventHighPerformanceConnections", the viewer picks it.
+_configure_screen_sharing() {
+  label="local.screensharing-guard"
+  guard="/usr/local/libexec/screensharing-guard.sh"
+  plist="/Library/LaunchDaemons/$label.plist"
+  # Root runs it, so a copy outside the user-writable dotfiles
+  sudo install -d -o root -g wheel -m 755 /usr/local/libexec
+  sudo install -o root -g wheel -m 755 \
+    ~/dotfiles/screensharing-guard.sh "$guard"
+  sudo tee "$plist" >/dev/null <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array><string>$guard</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>LaunchEvents</key><dict>
+    <key>com.apple.notifyd.matching</key><dict>
+      <key>network_change</key><dict>
+        <key>Notification</key>
+        <string>com.apple.system.config.network_change</string>
+      </dict>
+    </dict>
+  </dict>
+</dict></plist>
+EOF
+  # Bootout returns before the job is gone, and bootstrap fails until it is
+  sudo launchctl bootout "system/$label" 2>/dev/null || true
+  i=0
+  until sudo launchctl bootstrap system "$plist" 2>/dev/null; do
+    if [ $i -ge 100 ]; then
+      echo "❌ Failed to load '$plist', aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+  # Synchronously, so the port is guarded before Screen Sharing opens it.
+  # Fails with "Resource busy" while the run started by launchd loads rules.
+  i=0
+  until out=$(sudo "$guard" 2>&1); do
+    if [ $i -ge 50 ]; then
+      echo "$out" >&2
+      echo "❌ Failed to load pf rules for Screen Sharing, aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+
+  # Only the toggle in System Settings grants the daemon its TCC access:
+  # loaded via launchctl, it authenticates the viewer and then reports
+  # "Screen Sharing is not permitted"
+  if ! sudo launchctl print system/com.apple.screensharing >/dev/null 2>&1
+  then
+    open "x-apple.systempreferences:com.apple.Sharing-Settings.extension"
+    _press_space "Turn on Screen Sharing, then press space"
+    if ! sudo launchctl print system/com.apple.screensharing >/dev/null 2>&1
+    then
+      echo "❌ Screen Sharing is not enabled, aborting" >&2
+      exit 1
+    fi
+  fi
+
+  # After the toggle, which may set up the group itself. By default the
+  # group holds the "admin" group.
+  group="com.apple.access_screensharing"
+  user=$(id -un)
+  if ! dscl . -read "/Groups/$group" >/dev/null 2>&1; then
+    sudo dseditgroup -o create -q "$group"
+  fi
+  admin_uuid=$(dsmemberutil getuuid -G admin)
+  if dscl . -read "/Groups/$group" NestedGroups 2>/dev/null \
+    | grep -q "$admin_uuid"
+  then
+    sudo dseditgroup -o edit -d admin -t group "$group"
+  fi
+  if ! dscl . -read "/Groups/$group" GroupMembership 2>/dev/null \
+    | grep -qw "$user"
+  then
+    sudo dseditgroup -o edit -a "$user" -t user "$group"
+  fi
+  echo "Screen Sharing enabled for $user via Tailscale only"
+}
+
 # Modern macOS ignores the "Automatic Keyboard Enabled" key in
 # "com.apple.iokit.AmbientLightSensor": the backlight is owned by
 # corebrightnessd and only its private client changes it. Auto brightness is
@@ -1611,6 +1699,7 @@ configure() {
   sudo pmset -a sleep 0
   # "Slightly dim the display on battery"
   sudo pmset -b lessbright 0
+  _configure_screen_sharing
 
   # requires fda
   # _configure_safari
@@ -1627,6 +1716,8 @@ configure() {
   # The "docker" and "tailscale" casks were renamed: those names now belong to
   # cli-only formulae
   _brew_install --cask docker-desktop tailscale-app
+  # Remote Screen Sharing goes via Tailscale, which runs only after login
+  _add_login_item Tailscale /Applications/Tailscale.app
   _brew_install_packages
   _unquarantine_fonts
 

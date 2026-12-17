@@ -2,8 +2,9 @@ import json
 import subprocess
 import sys
 
-import bash
 import pytest
+
+import bash
 
 
 def verdict(command: str) -> str:
@@ -79,6 +80,12 @@ ALLOW = [
     # glab api manual job start
     """glab api -X POST "projects/244/jobs/12062631/play" | yq -p json '.name + " " + .status'""",
     'glab api -X POST "$P/jobs/$J/play"',
+    'glab api -X POST "projects/platform-dev%2Firis/jobs/$j/retry"',
+    # glab api pipeline creation
+    """glab api -X POST "projects/wallet%2Fstands/pipeline" -H 'Content-Type: application/json' --input - <<EOF | yq -p json '[.id, .status, .web_url]'
+{"ref": "master"}
+EOF""",
+    "echo '{}' | glab api projects/1/pipeline --input -",
     "yq -o=json '.a' x.yaml",
 ]
 
@@ -92,7 +99,7 @@ ASK = [
     "ls ~/.ss?",
     "d=.ssh; cat ~/$d/id",
     # glab api writes or uploads
-    "glab api -X POST projects/1/jobs/2/retry",
+    "glab api -X POST projects/1/jobs/2/retry/x",
     "glab api -X POST projects/1/jobs/2/play/x",
     "glab api -X POST projects/1/jobs/2/cancel?x=/play",
     "glab api -X DELETE projects/1/jobs/2/play",
@@ -102,13 +109,16 @@ ASK = [
     "glab api -F a=1 projects/1",
     "glab api -X GET -F 'f=@/etc/passwd' projects/1",
     "glab api --input body.json projects/1",
+    "glab api --input body.json projects/1/pipeline",
+    "glab api --input - projects/1",
+    "glab api -X POST projects/1/pipeline/x",
     "glab api --hostname evil.example projects/1",
     "glab api -X PUT projects/1/merge_requests/2/notes -f body=x",
     "glab api -X PUT projects/1/merge_requests/2/notes/3/award_emoji -f a=b",
     "glab api -X POST projects/1/merge_requests/2/notes/3 -f body=x",
     "glab api -X DELETE projects/1/merge_requests/2/notes/3",
     "glab api -X DELETE projects/1/merge_requests/2/notes",
-    "glab api -H x/notes -X POST projects/1/jobs/2/retry",
+    "glab api -H x/notes -X POST projects/1/jobs/2/cancel",
     "glab api -X POST projects/1/notes -F 'body=@/etc/passwd'",
     "glab api --hostname evil.example -X POST projects/1/notes",
     # sh -c keeps the strictest decision
@@ -172,6 +182,7 @@ RULES = [
     "python3 script.py",
     "git push",
     "glab mr create",
+    "glab api --input - projects/1/pipeline < body.json",
     "rm ~/file",
     "mkdir ~/dir",
     "echo hi > ~/file",

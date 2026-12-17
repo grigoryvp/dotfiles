@@ -200,7 +200,7 @@ GLAB_API_VALUE_OPTIONS = {
 }
 
 GLAB_API_ALLOWED = {
-    "POST": re.compile(r"/notes$|(?:^|/)jobs/[^/]+/play$"),
+    "POST": re.compile(r"/notes$|(?:^|/)jobs/[^/]+/(?:play|retry)$|(?:^|/)pipeline$"),
     "PUT": re.compile(r"/notes/\d+$"),
 }
 
@@ -227,6 +227,10 @@ def glab_api_danger(args: list[str]) -> str | None:
                 if "=@" in value:
                     return f"glab api {name} {value}"
                 fields = True
+            # Stdin carries a heredoc or a piped command's output, not a file.
+            # tree-sitter-bash drops "-" right before "<<EOF".
+            case "--input" if value in ("-", ""):
+                fields = True
             case "--input":
                 return f"glab api --input {value}"
             # The URL with its query would go to an arbitrary host
@@ -235,7 +239,8 @@ def glab_api_danger(args: list[str]) -> str | None:
             case _ if endpoint is None and not name.startswith("-"):
                 endpoint = name + ("=" + value if value else "")
     method = (method or ("POST" if fields else "GET")).upper()
-    # Posting or editing comments and starting manual jobs is always fine
+    # Posting or editing comments, starting or retrying jobs and
+    # creating pipelines is always fine
     allowed = GLAB_API_ALLOWED.get(method)
     if allowed and endpoint and allowed.search(endpoint.partition("?")[0]):
         return None

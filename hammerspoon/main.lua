@@ -2493,6 +2493,14 @@ function App:createMenu()
   self.menuItem:addSubmenuSeparator()
 
 
+  self.menuItem:addSubmenuItem("Copy to clipboard #1", function()
+    self:_clipCopy(1)
+  end)
+
+  self.menuItem:addSubmenuItem("Copy to clipboard #2", function()
+    self:_clipCopy(2)
+  end)
+
   self.menuItem:addSubmenuItem("Timer: 5m", function()
     self:startTimer(5 * 60)
   end)

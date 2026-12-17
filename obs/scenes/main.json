@@ -3344,6 +3344,10 @@
             {
                 "path": "/Users/user/dotfiles/obs/idle-fps.lua",
                 "settings": {}
+            },
+            {
+                "path": "/Users/user/dotfiles/obs/auto-vcam.lua",
+                "settings": {}
             }
         ]
     },

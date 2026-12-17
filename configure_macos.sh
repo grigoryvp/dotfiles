@@ -517,7 +517,7 @@ _obs_ini_set() {
 
 # OBS saves a collection as "<name>.json.tmp" renamed over "<name>.json", which
 # would replace a symlinked file: the whole dir is symlinked instead, and git
-# tracks only "main.json". The collection refers to this repo, the Lua script
+# tracks only "main.json". The collection refers to this repo, the Lua scripts
 # and the glitch shader, by absolute paths.
 _configure_obs() {
   # A running OBS writes its collection and settings back on exit

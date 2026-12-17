@@ -2553,6 +2553,10 @@ function App:createMenu()
   self.menuItem:addSubmenuItem("Toggle Dock", function()
     hs.eventtap.keyStroke({"option", "cmd"}, "d")
   end)
+
+  self.menuItem:addSubmenuItem("Lock screen", function()
+    hs.caffeinate.lockScreen()
+  end)
 end
 
 function App:_createSymbolPicker()

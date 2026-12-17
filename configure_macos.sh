@@ -1026,6 +1026,7 @@ _configure_screen_sharing() {
   <key>Label</key><string>$label</string>
   <key>ProgramArguments</key><array><string>$guard</string></array>
   <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>60</integer>
   <key>LaunchEvents</key><dict>
     <key>com.apple.notifyd.matching</key><dict>
       <key>network_change</key><dict>
@@ -1047,18 +1048,11 @@ EOF
     sleep 0.2
     i=$((i+1))
   done
-  # Synchronously, so the port is guarded before Screen Sharing opens it.
-  # Fails with "Resource busy" while the run started by launchd loads rules.
-  i=0
-  until out=$(sudo "$guard" 2>&1); do
-    if [ $i -ge 50 ]; then
-      echo "$out" >&2
-      echo "❌ Failed to load pf rules for Screen Sharing, aborting" >&2
-      exit 1
-    fi
-    sleep 0.2
-    i=$((i+1))
-  done
+  # Synchronously, so the port is guarded before Screen Sharing opens it
+  if ! sudo "$guard"; then
+    echo "❌ Failed to load pf rules for Screen Sharing, aborting" >&2
+    exit 1
+  fi
 
   # Only the toggle in System Settings grants the daemon its TCC access:
   # loaded via launchctl, it authenticates the viewer and then reports

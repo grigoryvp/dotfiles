@@ -1038,21 +1038,26 @@ _disable_keyboard_backlight() {
   echo "Keyboard backlight disabled"
 }
 
-# Solid 64x64 black PNG: the wallpaper store can only point at an image file,
-# there is no "solid color" provider to name instead
-_write_black_png() {
+# Solid 64x64 #152535 PNG: the wallpaper store can only point at an image file,
+# there is no "solid color" provider to name instead. The color is the title
+# bar of the memory theme: the menu bar is transparent, so it blends with
+# VSCode and iTerm2 headers. The sRGB chunk is required, an untagged image
+# is shifted by color matching and the match is lost.
+_write_wallpaper_png() {
   mkdir -p "$HOME/.local/share"
-  base64 -d > "$HOME/.local/share/wallpaper-black.png" <<'EOF'
-iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAIklEQVR42u3BAQ0A
-AADCoPdPbQ8HFAAAAAAAAAAAAAAA8G4wQAAB7OHIlwAAAABJRU5ErkJggg==
+  base64 -d > "$HOME/.local/share/wallpaper-memory.png" <<'EOF'
+iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAAXNSR0IArs4c6QAA
+AFBJREFUeNrtz0EJAAAIBLArYQQj2L+aEXwLgxVYque1CAgICAgICAgICAgICAgI
+CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAhcFv8r8Fuin51DAAAAAElF
+TkSuQmCC
 EOF
 }
 
 # Desktop and lock screen pictures live in the wallpaper store, not in a
 # preferences domain.
-_set_black_background() {
-  img="$HOME/.local/share/wallpaper-black.png"
-  _write_black_png
+_set_background() {
+  img="$HOME/.local/share/wallpaper-memory.png"
+  _write_wallpaper_png
   dir=$(mktemp -d)
   cat > "$dir/choice.xml" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -1113,7 +1118,7 @@ EOF
   rm -rf "$dir"
   # The agent keeps the store in memory and only reads it on start
   killall WallpaperAgent 2>/dev/null || true
-  echo "Black desktop and lock screen background set"
+  echo "Desktop and lock screen background set"
 }
 
 # Published at docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
@@ -1949,7 +1954,7 @@ configure() {
   killall PowerChime >/dev/null 2>&1
   # Disable screen saver (manually turn off screen by locking the laptop)
   defaults -currentHost write com.apple.screensaver idleTime -int 0
-  _set_black_background
+  _set_background
 
   # Disable caps lock alongside its hardware light indicator. Key itself
   # is used as meta by Karabiner. This option is available in Settings under

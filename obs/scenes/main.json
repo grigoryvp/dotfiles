@@ -3352,6 +3352,10 @@
             {
                 "path": "/Users/user/dotfiles/obs/vcam-camera-setup.lua",
                 "settings": {}
+            },
+            {
+                "path": "/Users/user/dotfiles/obs/capture-on-demand.lua",
+                "settings": {}
             }
         ]
     },

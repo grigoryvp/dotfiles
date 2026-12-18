@@ -2029,6 +2029,11 @@ configure() {
   defaults -currentHost write com.apple.controlcenter WiFi -int 8
   # Now Playing pops up for any media, including video in a browser.
   defaults -currentHost write com.apple.controlcenter NowPlaying -int 8
+  # The "System & App Protection Override" indicator of apps tapping keyboard
+  # and mouse is a wide Live Activity pill; with Live Activities off for its
+  # agent it is a plain icon. Settings lists the switch only after it's set.
+  defaults write com.apple.liveactivitiesd AppAuthorizationRecords \
+    -dict-add com.apple.accessibility.AXVisualSupportAgent -bool false
   # Spotlight is not a Control Center module and keeps its own domain and key
   defaults -currentHost write com.apple.Spotlight MenuItemHidden -int 1
   killall ControlCenter 2>/dev/null || true

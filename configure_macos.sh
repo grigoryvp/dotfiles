@@ -2027,6 +2027,8 @@ configure() {
   # Bar"; the "NSStatusItem Visible ..." keys of older macOS are ignored now.
   defaults -currentHost write com.apple.controlcenter Battery -int 8
   defaults -currentHost write com.apple.controlcenter WiFi -int 8
+  # Now Playing pops up for any media, including video in a browser.
+  defaults -currentHost write com.apple.controlcenter NowPlaying -int 8
   # Spotlight is not a Control Center module and keeps its own domain and key
   defaults -currentHost write com.apple.Spotlight MenuItemHidden -int 1
   killall ControlCenter 2>/dev/null || true

@@ -3348,6 +3348,10 @@
             {
                 "path": "/Users/user/dotfiles/obs/auto-vcam.lua",
                 "settings": {}
+            },
+            {
+                "path": "/Users/user/dotfiles/obs/vcam-camera-setup.lua",
+                "settings": {}
             }
         ]
     },

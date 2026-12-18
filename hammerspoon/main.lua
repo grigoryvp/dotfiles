@@ -2554,6 +2554,11 @@ function App:createMenu()
     hs.eventtap.keyStroke({"option", "cmd"}, "d")
   end)
 
+  self.menuItem:addSubmenuItem("Ollama", function()
+    -- Ollama runs hidden; "open" sends the reopen event that shows its window.
+    hs.task.new("/usr/bin/open", nil, {"-b", "com.electron.ollama"}):start()
+  end)
+
   self.menuItem:addSubmenuItem("Lock screen", function()
     hs.caffeinate.lockScreen()
   end)

@@ -1756,6 +1756,11 @@ configure() {
   defaults write digital.twisted.noTunes hideIcon -bool true
   open -a noTunes
 
+  # The app keeps running the server in the background, its UI is opened from
+  # the Hammerspoon menu. AppKit reads the visibility of a status item by its
+  # autosave name on the start of the app.
+  defaults write com.electron.ollama "NSStatusItem VisibleCC Item-0" -bool false
+
   # For installing Swift
   mise settings experimental=true
 

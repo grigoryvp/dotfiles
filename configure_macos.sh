@@ -134,7 +134,6 @@ claude
 slack
 whatsapp
 discord
-lunar
 elgato-control-center
 mimestream
 vlc

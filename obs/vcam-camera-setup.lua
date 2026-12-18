@@ -1,11 +1,9 @@
--- Applies camera-setup.sh whenever the virtual camera starts, manually or by
--- auto-vcam.lua.
+-- Applies camera-setup.sh whenever the virtual camera starts.
 
 local obs = obslua
 
--- idle-fps.lua restarts the virtual camera right after its first start: the
--- delay runs the setup once, after the capture sources have opened the
--- camera and could no longer reset its settings.
+-- After the capture sources have opened the camera and could no longer reset
+-- its settings.
 local DELAY_MS = 2000
 
 local function quote(s)
@@ -14,6 +12,11 @@ end
 
 local function run_setup()
   obs.remove_current_callback()
+  -- idle-fps.lua restarts the virtual camera right after its first start,
+  -- and at its idle FPS timers fire too late to be re-armed by the restart.
+  if not obs.obs_frontend_virtualcam_active() then
+    return
+  end
   obs.script_log(obs.LOG_INFO, "Applying camera settings")
   -- In the background: uvc-util calls would stall the graphics thread.
   os.execute("/bin/sh " .. quote(script_path() .. "camera-setup.sh")

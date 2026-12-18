@@ -8,14 +8,13 @@ local POLL_MS = 1000
 -- Apps reopen the camera when switching between cameras, and a call can be
 -- rejoined.
 local STOP_DELAY_NS = 15 * 1000000000
+local RESTART_GRACE_NS = 5 * 1000000000
 
 local state_file = (os.getenv("TMPDIR") or "/tmp/") .. "obs-camera-users"
 local pid_file = state_file .. ".pid"
 
--- nil until the first state is known: the first one is acted upon, then
--- only changes, so a manual start or stop holds until the next change.
-local last_users = nil
 local idle_since = nil
+local started_at = nil
 
 local function quote(s)
   return "'" .. s:gsub("'", "'\\''") .. "'"
@@ -42,26 +41,28 @@ local function poll()
     return
   end
 
-  if users ~= last_users then
-    last_users = users
-    if users ~= "" then
-      idle_since = nil
-      if not obs.obs_frontend_virtualcam_active() then
-        obs.script_log(obs.LOG_INFO, "Camera used by " .. users
-          .. ", starting virtual camera")
-        obs.obs_frontend_start_virtualcam()
-      end
-    else
-      idle_since = obs.os_gettime_ns()
-    end
-  end
-
-  if idle_since and obs.os_gettime_ns() - idle_since >= STOP_DELAY_NS then
+  local now = obs.os_gettime_ns()
+  local active = obs.obs_frontend_virtualcam_active()
+  if users ~= "" then
     idle_since = nil
-    if obs.obs_frontend_virtualcam_active() then
-      obs.script_log(obs.LOG_INFO, "No camera users, stopping virtual camera")
-      obs.obs_frontend_stop_virtualcam()
+    -- idle-fps.lua stops and restarts the virtual camera right after its
+    -- start: starting it in between would make that restart fail.
+    if not active
+      and (not started_at or now - started_at >= RESTART_GRACE_NS)
+    then
+      started_at = now
+      obs.script_log(obs.LOG_INFO, "Camera used by " .. users
+        .. ", starting virtual camera")
+      obs.obs_frontend_start_virtualcam()
     end
+  elseif not active then
+    idle_since = nil
+  elseif not idle_since then
+    idle_since = now
+  elseif now - idle_since >= STOP_DELAY_NS then
+    idle_since = nil
+    obs.script_log(obs.LOG_INFO, "No camera users, stopping virtual camera")
+    obs.obs_frontend_stop_virtualcam()
   end
 end
 

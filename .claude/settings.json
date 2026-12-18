@@ -151,10 +151,11 @@
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
   "preferredNotifChannel": "iterm2_with_bell",
+  "wheelScrollAccelerationEnabled": false,
   "terminalProgressBarEnabled": false,
   "voiceEnabled": true,
   "messageIdleNotifThresholdMs": 5000,
   "diffSidebarOpen": false,
   "showStatusInTerminalTab": false,
-  "wheelScrollAccelerationEnabled": false
+  "switchModelsOnFlag": true
 }

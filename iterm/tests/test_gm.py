@@ -905,6 +905,18 @@ def test_fetch_done_updates_the_clone(
     assert alerts == [f"gm FETCH o/r: {text}"]
 
 
+def test_fetch_done_copies_before_update(
+    remote, cli_configs, clipboard, monkeypatch, posts
+):
+    (remote.clone / "dirty").write_text("x")
+    window = FakeWindow([])
+    finish = run_rpc(
+        monkeypatch, posts, [window], "gm_fetch_done", clone="github.com/o/r"
+    )
+    assert finish["ok"] is False
+    assert clipboard == [str(remote.clone)]
+
+
 def test_fetch_done_refuses_other_paths(
     remote, cli_configs, clipboard, monkeypatch, posts
 ):

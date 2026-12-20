@@ -422,7 +422,9 @@ below). Dismissing either chooser or a failure does nothing.
   only if the project is in the cache anyway. Without a URL the chooser
   lists the clones (`find_clones()`) as `<path>` with the host as colored
   subtext, filtered as described under **Filtering**; the picked one comes
-  back over RPC, so it is updated as above only if it is one of them. No
+  back over RPC, so it is updated as above only if it is one of them. Its
+  path is copied to the clipboard before the update, so a failed update
+  copies it too. No
   clones show a single "No clones" row.
 - **`gm go`** (done): the chooser lists the worktrees in `~/Documents`,
   i.e. the linked worktrees of all clones in `~/git` (`git worktree list

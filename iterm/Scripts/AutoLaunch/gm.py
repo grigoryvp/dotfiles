@@ -895,9 +895,10 @@ async def main(connection):
             report(f"not a clone: {project}")
             return
         repo = CLONES_DIR / project
+        # Before the update, so the path is at hand while it runs or fails.
+        await copy_to_clipboard(str(repo))
         if not await update_clone(repo, host_cli(project.split("/", 1)[0])):
             return
-        await copy_to_clipboard(str(repo))
         await finish_command(f"updated, copied {repo}")
 
     async def archive_project(project: str):

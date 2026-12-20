@@ -897,9 +897,12 @@ def test_fetch_done_updates_the_clone(
     finish = run_rpc(
         monkeypatch, posts, [window], "gm_fetch_done", clone="github.com/o/r"
     )
-    assert (finish["ok"], finish["text"]) == (True, "updated")
+    text = f"updated, copied {remote.clone}"
+    assert (finish["ok"], finish["text"]) == (True, text)
     assert git("-C", remote.clone, "rev-parse", "HEAD") == pushed
     assert clipboard == [str(remote.clone)]
+    alerts = [p["text"] for p in posts if p["command"] == "alert"]
+    assert alerts == [f"gm FETCH o/r: {text}"]
 
 
 def test_fetch_done_refuses_other_paths(
@@ -911,6 +914,8 @@ def test_fetch_done_refuses_other_paths(
         finish = run_rpc(monkeypatch, posts, [window], "gm_fetch_done", clone=clone)
         assert finish["ok"] is False, clone
         assert logged(posts)[-1].endswith(f": not a clone: {clone}")
+        alerts = [p["text"] for p in posts if p["command"] == "alert"]
+        assert alerts == [f"gm FETCH {clone.split('/', 1)[-1]}: not a clone: {clone}"]
     assert clipboard == []
 
 

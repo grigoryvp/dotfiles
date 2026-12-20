@@ -887,7 +887,7 @@ async def main(connection):
         if repo is None or existed and not await update_clone(repo, cli):
             return
         await copy_to_clipboard(str(repo))
-        await finish_command("updated" if existed else "")
+        await finish_command(f"{'updated' if existed else 'cloned'}, copied {repo}")
 
     async def fetch_clone(project: str):
         # The path comes over RPC, so only clones in ~/git qualify.
@@ -898,7 +898,7 @@ async def main(connection):
         if not await update_clone(repo, host_cli(project.split("/", 1)[0])):
             return
         await copy_to_clipboard(str(repo))
-        await finish_command("updated")
+        await finish_command(f"updated, copied {repo}")
 
     async def archive_project(project: str):
         host, path = project.split("/", 1)
@@ -991,7 +991,9 @@ async def main(connection):
     @iterm2.RPC
     async def gm_fetch(url: str):
         parsed = parse_repo_url(url)
-        run_command(f"gm FETCH {parsed[1] if parsed else url}", fetch_project(url))
+        run_command(
+            f"gm FETCH {parsed[1] if parsed else url}", fetch_project(url), alert=True
+        )
 
     async def show_clones():
         # Walking ~/git and urlopen() block the API connection.
@@ -1006,7 +1008,9 @@ async def main(connection):
     # Called by hammerspoon/gm.lua with "<host>/<path>" of the picked clone.
     @iterm2.RPC
     async def gm_fetch_done(clone: str):
-        run_command(f"gm FETCH {clone.split('/', 1)[-1]}", fetch_clone(clone))
+        run_command(
+            f"gm FETCH {clone.split('/', 1)[-1]}", fetch_clone(clone), alert=True
+        )
 
     async def refresh_now():
         progress("refreshing projects")

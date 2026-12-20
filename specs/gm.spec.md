@@ -414,8 +414,10 @@ below). Dismissing either chooser or a failure does nothing.
   existing clone is updated instead: with uncommitted changes (counted as
   in `gm rm`) it fails, otherwise `git fetch` with the CLI's credentials as
   in **Worktree** and `git switch --detach origin/HEAD`; the success says
-  `updated`. Either way the clone's path is copied to the clipboard with
-  `pbcopy`. Neither
+  `updated`, a new clone `cloned`. Either way the clone's path is copied to
+  the clipboard with `pbcopy` and added to the success text, and the
+  outcome, failures included, is shown over the screen (`alert`) as in `gm
+  mr`. Neither
   the project list nor `gm new` learns about it: `gm new` reuses the clone
   only if the project is in the cache anyway. Without a URL the chooser
   lists the clones (`find_clones()`) as `<path>` with the host as colored

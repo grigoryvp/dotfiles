@@ -271,6 +271,11 @@ test(function()
   assert(observability._notifications.n.text == "x")
   assert(code("retract", {id = "n"}) == 200)
   assert(observability._notifications.n == nil)
+  local alerts = {}
+  stub(hs, "alert", {show = function(text) table.insert(alerts, text) end})
+  assert(code("alert", {}) == 400)
+  assert(code("alert", {text = "x"}) == 200)
+  assert(#alerts == 1 and alerts[1] == "x")
 end)
 
 

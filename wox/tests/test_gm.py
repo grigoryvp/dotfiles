@@ -9,7 +9,7 @@ import gm
 
 
 def test_commands_invoke_rpcs(run_query):
-    for name in ["new", "go", "sync", "rm", "merge", "archive", "refresh"]:
+    for name in ["new", "go", "sync", "rm", "merge", "mr", "archive", "refresh"]:
         _, invoked = run_query(gm, "gm", name)
         assert invoked == [f"gm_{name}()"], name
 

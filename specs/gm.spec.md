@@ -38,6 +38,8 @@ with first-class access to tabs and sessions.
   pushes it, then removes the worktree as `gm rm` does.
 - `gm go` (done): focuses a worktree's tab, creating it and its splits if
   missing.
+- `gm mr` (done, not tested end to end): copies the URL of the pull or
+  merge request of the active tab's branch to the clipboard.
 - `gm sync` (done, not tested end to end): opens the missing tabs of all
   worktrees, as `gm go` would for each.
 - `gm archive` (done, not tested end to end): picks a project and
@@ -470,6 +472,19 @@ below). Dismissing either chooser or a failure does nothing.
   status`. After the push, or if already merged, the worktree has no unsaved
   work, so `gm rm` logic removes it without a confirmation and closes its
   tabs.
+- **`gm mr`** (done, not tested end to end): RPC `gm_mr()`, no UI. The
+  directory is the active tab's `user.worktree`, since its shell may have
+  left the worktree, else the path of its current session, so a tab GM
+  didn't open works too. Host, path and branch come from that checkout's
+  `origin` (parsed as in `gm fetch`) and `git branch --show-current`; a
+  detached HEAD fails. The request is looked up by the source branch with
+  the host's CLI: `gh pr list --repo <host>/<path> --head <branch> --state
+  all --json url,state` or GitLab's `merge_requests?source_branch=<branch>`
+  (`web_url`). An open one wins, else the newest. Its URL goes to the
+  clipboard with `pbcopy` and to the success text; no request fails the
+  command. The outcome, success or failure, is also shown over the screen
+  (`alert`, see `specs/observability.spec.md`), since nothing else shows
+  it.
 - **Source of truth** for existing worktrees is `git worktree list` across the
   clones in `~/git`; GM keeps no separate state. Every listing, for `gm new`,
   `gm go`, `gm rm` and `gm merge` alike, runs `git worktree prune` first, so worktrees

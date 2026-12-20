@@ -781,7 +781,14 @@ class FakeWindow:
 
 # Runs main() against fake iTerm objects, calls one RPC and returns the
 # finished command's task_finish.
-def run_rpc(monkeypatch, posts, windows: list[FakeWindow], rpc: str, **kwargs):
+def run_rpc(
+    monkeypatch,
+    posts,
+    windows: list[FakeWindow],
+    rpc: str,
+    clis: dict[str, str] | None = None,
+    **kwargs,
+):
     rpcs = {}
 
     class Registered:
@@ -810,7 +817,7 @@ def run_rpc(monkeypatch, posts, windows: list[FakeWindow], rpc: str, **kwargs):
     monkeypatch.setattr(gm.iterm2, "async_get_app", get_app)
     monkeypatch.setattr(gm, "split_with_bottom_pane", split)
     monkeypatch.setattr(gm, "split_with_right_pane", split)
-    monkeypatch.setattr(gm, "find_cli", lambda name: None)
+    monkeypatch.setattr(gm, "find_cli", lambda name: (clis or {}).get(name))
     # main() sets them; restored for the other tests.
     monkeypatch.setattr(gm.workflow, "_queue", None)
     monkeypatch.setattr(gm.workflow, "_source", "iterm")
@@ -904,4 +911,98 @@ def test_fetch_done_refuses_other_paths(
         finish = run_rpc(monkeypatch, posts, [window], "gm_fetch_done", clone=clone)
         assert finish["ok"] is False, clone
         assert logged(posts)[-1].endswith(f": not a clone: {clone}")
+    assert clipboard == []
+
+
+def test_pick_request():
+    requests = [
+        {"state": "MERGED", "url": "u1"},
+        {"state": "OPEN", "url": "u2"},
+        {"state": "OPEN", "url": "u3"},
+    ]
+    assert gm.pick_request(requests, "OPEN", "url") == "u2"
+    assert gm.pick_request(requests[:1], "OPEN", "url") == "u1"
+    assert gm.pick_request([], "OPEN", "url") is None
+
+
+def test_gitlab_request_url(monkeypatch):
+    endpoint = "projects/g%2Fsub%2Fr/merge_requests?source_branch=feat%2Fx&per_page=100"
+    answers: dict[str, str | None] = {
+        endpoint: '[{"state": "closed", "web_url": "u1"},'
+        ' {"state": "opened", "web_url": "u2"}]'
+    }
+
+    async def run_cli(*args: str, env=None) -> str | None:
+        assert args[:4] == ("glab", "api", "--hostname", "gl.org")
+        return answers[args[4]]
+
+    monkeypatch.setattr(gm, "run_cli", run_cli)
+
+    def url() -> str | None:
+        return asyncio.run(gm.gitlab_request_url("glab", "gl.org", "g/sub/r", "feat/x"))
+
+    assert url() == "u2"
+    answers[endpoint] = "[]"
+    assert url() is None
+    answers[endpoint] = None
+    assert url() is None
+
+
+# GM worktrees and any other checkout alike, with gh's requests stubbed.
+@pytest.fixture
+def requests(remote, cli_configs, monkeypatch) -> dict[str, str]:
+    (cli_configs.gh / "hosts.yml").write_text("github.com:\n")
+    git("-C", remote.clone, "remote", "set-url", "origin", "git@github.com:o/r.git")
+    urls: dict[str, str] = {}
+
+    async def lookup(gh: str, host: str, path: str, branch: str) -> str | None:
+        assert (gh, host, path) == ("/gh", "github.com", "o/r")
+        return urls.get(branch)
+
+    monkeypatch.setattr(gm, "github_request_url", lookup)
+    return urls
+
+
+def copy_mr(monkeypatch, posts, tab: FakeTab) -> dict:
+    window = FakeWindow([tab])
+    return run_rpc(monkeypatch, posts, [window], "gm_mr", clis={"gh": "/gh"})
+
+
+def test_mr_copies_the_url(remote, requests, clipboard, monkeypatch, posts):
+    feat = add_worktree(remote, "r--feat", "feat")
+    other = add_worktree(remote, "r--other", "other")
+    requests.update(feat="https://github.com/o/r/pull/1", other="unexpected")
+    # The tab's worktree wins over where its shell went.
+    tab = FakeTab("r", [str(other)], worktree=str(feat))
+    finish = copy_mr(monkeypatch, posts, tab)
+    url = "https://github.com/o/r/pull/1"
+    assert (finish["ok"], finish["text"]) == (True, f"copied {url}")
+    assert clipboard == [url]
+    alerts = [p["text"] for p in posts if p["command"] == "alert"]
+    assert alerts == [f"gm MR: copied {url}"]
+    # A tab GM didn't open, in a repo that isn't a worktree.
+    posts.clear()
+    requests["main"] = "https://github.com/o/r/pull/2"
+    finish = copy_mr(monkeypatch, posts, FakeTab(None, [str(remote.clone)]))
+    assert finish["ok"] is True
+    assert clipboard[-1] == "https://github.com/o/r/pull/2"
+
+
+def test_mr_failures(remote, requests, clipboard, monkeypatch, posts):
+    def failure(tab: FakeTab) -> str:
+        posts.clear()
+        finish = copy_mr(monkeypatch, posts, tab)
+        assert finish["ok"] is False
+        alerts = [p["text"] for p in posts if p["command"] == "alert"]
+        assert alerts == [f"gm MR: {finish['text']}"]
+        return finish["text"]
+
+    feat = add_worktree(remote, "r--feat", "feat")
+    assert failure(FakeTab("r", [str(feat)])) == "no merge request for feat"
+    detached = add_worktree(remote, "r--old", None)
+    assert failure(FakeTab("r", [str(detached)])) == f"detached HEAD in {detached}"
+    assert failure(FakeTab("r", [str(remote.docs)])).startswith("git failed: ")
+    assert failure(FakeTab("r", [])) == "no directory in the active tab"
+    git("-C", remote.clone, "remote", "set-url", "origin", "git@gl.org:g/r.git")
+    assert failure(FakeTab("r", [str(feat)])) == "no CLI for gl.org"
     assert clipboard == []

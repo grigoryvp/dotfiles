@@ -271,6 +271,15 @@ observabilityCommands = {
     return table.unpack(ok)
   end,
 
+  -- Over the screen and not kept, for outcomes the user waits for.
+  alert = function(json)
+    if not isString(json.text) then
+      return "alert without text", 400, {}
+    end
+    hs.alert.show(json.text)
+    return table.unpack(ok)
+  end,
+
   observability_read = function()
     local headers = {["Content-Type"] = "application/json"}
     return hs.json.encode(observability:state()), 200, headers

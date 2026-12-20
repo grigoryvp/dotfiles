@@ -15,6 +15,7 @@
 # - Fetch: clones a repo by URL into ~/git only, to read its code, or
 #   updates a clone picked in the UI.
 # - Archive: archives projects on GitHub and GitLab.
+# - Merge requests: copies the URL of the active tab's branch request.
 # - Tabs: opens a named tab per worktree, types `claude` and the stack's
 #   dependency install there, and closes it when the worktree is removed.
 # - Status: progress and outcome of the user's commands go to Observability
@@ -494,6 +495,65 @@ async def gitlab_merged_commits(
             return None
         commits.update(json.loads(line)["id"] for line in output.splitlines())
     return commits
+
+
+# An open request wins over the newest closed or merged one.
+def pick_request(requests: list[dict], open_state: str, url_key: str) -> str | None:
+    ranked = sorted(requests, key=lambda request: request["state"] != open_state)
+    return ranked[0][url_key] if ranked else None
+
+
+# Requests come newest first; None if there is none or the lookup failed.
+async def github_request_url(gh: str, host: str, path: str, branch: str) -> str | None:
+    output = await run_cli(
+        gh,
+        "pr",
+        "list",
+        "--repo",
+        f"{host}/{path}",
+        "--head",
+        branch,
+        "--state",
+        "all",
+        "--json",
+        "url,state",
+    )
+    return None if output is None else pick_request(json.loads(output), "OPEN", "url")
+
+
+async def gitlab_request_url(
+    glab: str, host: str, path: str, branch: str
+) -> str | None:
+    output = await run_cli(
+        glab,
+        "api",
+        "--hostname",
+        host,
+        f"projects/{quote(path, safe='')}/merge_requests"
+        f"?source_branch={quote(branch, safe='')}&per_page=100",
+    )
+    if output is None:
+        return None
+    return pick_request(json.loads(output), "opened", "web_url")
+
+
+# Host, project path and branch of any checkout, not only of GM's worktrees.
+async def checkout_branch(directory: Path) -> tuple[str, str, str] | None:
+    git = ["git", "-C", str(directory)]
+    remote = await run_cli(*git, "remote", "get-url", "origin")
+    if remote is None:
+        return None
+    parsed = parse_repo_url(remote)
+    if parsed is None:
+        report(f"not a repo URL: {remote.strip()}")
+        return None
+    branch = await run_cli(*git, "branch", "--show-current")
+    if branch is None:
+        return None
+    if not branch.strip():
+        report(f"detached HEAD in {directory}")
+        return None
+    return parsed[0], parsed[1], branch.strip()
 
 
 # A description of what removal would lose, or None if nothing.
@@ -1046,6 +1106,41 @@ async def main(connection):
     async def gm_merge_done(worktree: str):
         run_command(f"gm MERGE {Path(worktree).name}", merge_worktree(Path(worktree)))
 
+    async def copy_request_url():
+        window = app.current_window
+        tab = window.current_tab if window else None
+        if tab is None:
+            report("no active iTerm tab")
+            return
+        # The shell of a GM tab may have left the worktree.
+        directory = await tab.async_get_variable("user.worktree")
+        if directory is None and tab.current_session is not None:
+            directory = await tab.current_session.async_get_variable("path")
+        if not directory:
+            report("no directory in the active tab")
+            return
+        found = await checkout_branch(Path(directory))
+        if found is None:
+            return
+        host, path, branch = found
+        cli = host_cli(host)
+        if cli is None:
+            report(f"no CLI for {host}")
+            return
+        lookup = github_request_url if cli == gh else gitlab_request_url
+        progress(f"looking up the request of {branch}")
+        url = await lookup(cli, host, path, branch)
+        if url is None:
+            report(f"no merge request for {branch}")
+            return
+        await copy_to_clipboard(url)
+        await finish_command(f"copied {url}")
+
+    # Called by wox/plugins/single-file/gm.py; no UI.
+    @iterm2.RPC
+    async def gm_mr():
+        run_command("gm MR", copy_request_url(), alert=True)
+
     @iterm2.RPC
     async def gm_rm():
         run_in_background(show_worktrees("gm_rm"))
@@ -1078,6 +1173,7 @@ async def main(connection):
     await gm_sync.async_register(connection)
     await gm_merge.async_register(connection)
     await gm_merge_done.async_register(connection)
+    await gm_mr.async_register(connection)
     await gm_rm.async_register(connection)
     await gm_rm_done.async_register(connection)
     await gm_rm_force.async_register(connection)

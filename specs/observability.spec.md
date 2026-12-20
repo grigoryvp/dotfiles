@@ -52,9 +52,15 @@ Three independent ones, which don't reference each other.
 
 The Hammerspoon server (`App:startHttpServer()`, localhost:2020): a POST
 with a JSON body and a `command`, as its other commands. Commands: `log`,
-`task_start`, `task_progress`, `task_finish`, `notify`, `retract` and
-`observability_read`, which returns the in-memory state, so Wox (`gm
-status`), an agent or `curl` can read it.
+`task_start`, `task_progress`, `task_finish`, `notify`, `retract`,
+`alert` and `observability_read`, which returns the in-memory state, so
+Wox (`gm status`), an agent or `curl` can read it.
+
+`alert` shows its `text` over the screen with `hs.alert` and keeps nothing:
+it is for outcomes the user waits for and can't see otherwise, e.g. a
+copied URL. `workflow.py` posts it with `alert()`, and a command started
+with `run_command(..., alert=True)` alerts its outcome as `<name>:
+<text>`, failures included.
 
 ## Storage
 

@@ -249,3 +249,27 @@ def test_send_swallows_timeout(monkeypatch, capsys):
         workflow._send({"command": "log", "source": "test", "text": "x"})
         assert time.monotonic() - start < 1
     assert "observability log failed" in capsys.readouterr().out
+
+
+def test_command_alerts_its_outcome(posts):
+    async def succeed():
+        await workflow.finish_command()
+
+    async def fail():
+        workflow.report("broken")
+
+    async def main():
+        for coro_fn in (succeed, fail):
+            running = set(workflow._background)
+            workflow.run_command("cmd X", coro_fn(), alert=True)
+            while workflow._background - running:
+                await asyncio.sleep(0)
+
+    asyncio.run(main())
+    assert [p["text"] for p in of(posts, "alert")] == [
+        "cmd X: done",
+        "cmd X: broken",
+    ]
+    posts.clear()
+    run_command(succeed)
+    assert of(posts, "alert") == []

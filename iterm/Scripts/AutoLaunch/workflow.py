@@ -72,6 +72,8 @@ class Command:
     name: str
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     finished: bool = False
+    # For commands whose outcome isn't visible otherwise, e.g. a clipboard.
+    alert: bool = False
 
 
 # The user's command being run. Its failures fail its task, unlike those of
@@ -95,6 +97,8 @@ def _finish(command: Command, ok: bool, text: str) -> None:
     text = " | ".join(text.splitlines())
     log(f"{command.name}: {text or 'done'}")
     _post_task(command, "task_finish", ok=ok, text=text)
+    if command.alert:
+        alert(f"{command.name}: {text or 'done'}")
 
 
 def fail_command(text: str) -> None:
@@ -136,6 +140,11 @@ def report(message: str) -> None:
         fail_command(message)
 
 
+# Over the screen and not kept; the log has it if it matters.
+def alert(text: str) -> None:
+    post("alert", text=text)
+
+
 # Not logged: sources post their conditions on every check.
 def notify(notification_id: str, text: str) -> None:
     post("notify", id=notification_id, source=_source, text=text)
@@ -169,8 +178,8 @@ def run_in_background(coro) -> asyncio.Task:
     return task
 
 
-def run_command(name: str, coro) -> None:
-    command = Command(name)
+def run_command(name: str, coro, alert: bool = False) -> None:
+    command = Command(name, alert=alert)
     # The task and its done callback copy the current context, so the
     # command is seen by everything it runs, unhandled exceptions included.
     token = _command.set(command)

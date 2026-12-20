@@ -51,5 +51,6 @@ def served_commands() -> set[str]:
 def test_hammerspoon_serves_sent_commands():
     sent = sent_commands()
     # Guards the parsing itself.
-    assert {"log", "task_start", "task_finish", "notify", "gm_rm_confirm"} <= sent
+    guard = {"log", "task_start", "task_finish", "notify", "alert", "gm_rm_confirm"}
+    assert guard <= sent
     assert sent <= served_commands()

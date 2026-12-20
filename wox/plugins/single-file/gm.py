@@ -15,6 +15,7 @@
 #     {"Command": "fetch", "Description": "Clone a repo by URL into ~/git or update a clone"},
 #     {"Command": "rm", "Description": "Remove a worktree and its iTerm tab"},
 #     {"Command": "merge", "Description": "Merge a worktree into the default branch and remove it"},
+#     {"Command": "mr", "Description": "Copy the URL of the active tab's merge request"},
 #     {"Command": "go", "Description": "Switch to a worktree's iTerm tab"},
 #     {"Command": "sync", "Description": "Open iTerm tabs for all worktrees"},
 #     {"Command": "archive", "Description": "Archive a project on GitHub or GitLab"},
@@ -54,6 +55,7 @@ COMMANDS = {
     "fetch": "Clone a repo by URL into ~/git or update a clone",
     "rm": "Remove a worktree and its iTerm tab",
     "merge": "Merge a worktree into the default branch and remove it",
+    "mr": "Copy the URL of the active tab's merge request",
     "go": "Switch to a worktree's iTerm tab",
     "sync": "Open iTerm tabs for all worktrees",
     "archive": "Archive a project on GitHub or GitLab",
@@ -176,6 +178,8 @@ class GitManager:
             results = [self.rpc_result("rm", "Open the worktree picker")]
         elif query.command == "merge":
             results = [self.rpc_result("merge", "Open the worktree picker")]
+        elif query.command == "mr":
+            results = [self.rpc_result("mr", "Copy the pull or merge request URL")]
         elif query.command == "archive":
             results = [self.rpc_result("archive", "Open the project picker")]
         elif query.command == "refresh":

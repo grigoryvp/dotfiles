@@ -29,4 +29,5 @@
 /stats-cache.json
 /telemetry/
 /daemon.*
+/rm-guard/
 /.credentials.json

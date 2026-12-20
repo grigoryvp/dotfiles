@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from app_bridge import read_env_file
 from conftest import DIR
+from image_preview import TOOL
 
 REPO = DIR.parent
 SERVERS = json.loads((DIR / "mcp.json").read_text())["mcpServers"]
@@ -71,6 +72,14 @@ def test_bridge_args_match_argparse() -> None:
         flags = flag_values(args)
         assert set(flags) <= set(options)
         assert required <= set(flags)
+
+
+# A renamed server key or tool no longer matches the rule, and every call asks
+def test_image_preview_tool_is_allowed() -> None:
+    (key,) = [k for k, s in SERVERS.items() if s["command"] == "image_preview.py"]
+    settings = json.loads((REPO / ".claude" / "settings.json").read_text())
+    rule = f"mcp__1mcp__{key}_1mcp_{TOOL['name']}"
+    assert rule in settings["permissions"]["allow"]
 
 
 # The cache and state files are named by the bundle id

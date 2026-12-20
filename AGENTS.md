@@ -25,6 +25,7 @@ directories and updates skills with `git pull`. Specified in
 1mcp aggregates MCP servers behind OAuth for all agents. Configured by
 `configure_macos.sh` from `1mcp/` according to `specs/1mcp.spec.md`;
 `1mcp/app_bridge.py` starts and stops desktop apps that serve MCP.
+`1mcp/image_preview.py` shows image files to the user in the agent chat.
 
 ## Script Reloader
 

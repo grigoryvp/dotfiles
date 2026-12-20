@@ -18,6 +18,7 @@
       "Bash(./gradlew:*)",
       "mcp__plugin_chrome-devtools-mcp_chrome-devtools__take_screenshot",
       "mcp__plugin_chrome-devtools-mcp_chrome-devtools__navigate_page",
+      "mcp__1mcp__image_1mcp_preview_image_in_terminal",
       "mcp__1mcp__telegram_1mcp_tg_chats_get_admins",
       "mcp__1mcp__telegram_1mcp_tg_chats_get_send_as",
       "mcp__1mcp__telegram_1mcp_tg_contacts_get",

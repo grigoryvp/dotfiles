@@ -1769,7 +1769,8 @@ configure() {
   mise use -g ruby@4.0.5
   mise use -g lua@5.5.1
   mise use -g go@1.27.5
-  mise use -g golangci-lint@2.16.0
+  # They sign the package incorrectly
+  MISE_AQUA_GITHUB_ATTESTATIONS=false mise use -g golangci-lint@2.16.0
   # No prebuilt binaries, fails to compile from source
   _brew_install php
   mise use -g swift@6.3

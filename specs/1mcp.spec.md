@@ -36,5 +36,21 @@ authentication listens on the laptop on its own behalf.
     idle check quits the app, never a bridge exit.
   * Known limitation: the state file has no inter-process lock, so of two
     bridges writing it at once one update may be lost.
+* `image_preview.py` serves `preview_image_in_terminal`: Claude Code draws
+  an image from an MCP tool result in the chat, while an image the agent
+  opens with Read reaches only the model.
+  * It speaks only the legacy protocol, like `app_bridge.py`: a stateless
+    server gains nothing from one long-lived process. 1mcp then runs it per
+    Claude Code call, so it imports only the standard library.
+  * Paths must be absolute: the server runs in the working directory of the
+    1mcp agent, not of the agent session.
+  * Files over 2 MB are refused, not downscaled: 1mcp fails tool results
+    over 4 MiB, base64 adds a third, and the agent can save a smaller image
+    itself.
+* OAuth grants are per tag and a refresh cannot widen them: after adding a
+  backend, log every agent in again and tick its tag.
+* After changing a tool definition of a legacy backend restart 1mcp, or
+  Claude Code calls fail with `interaction_lost`: the long-lived process
+  keeps the old definition.
 * Sketch has no MCP authentication; AnkiConnect is removed since it has
   none either, and AnkiMCP requires the bearer key.

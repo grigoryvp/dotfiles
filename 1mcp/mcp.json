@@ -24,6 +24,11 @@
       ],
       "tags": ["anki"],
       "restartOnExit": true
+    },
+    "image": {
+      "command": "image_preview.py",
+      "tags": ["image"],
+      "restartOnExit": true
     }
   }
 }

@@ -638,7 +638,8 @@
                                             "^com\\.google\\.Chrome$",
                                             "^com\\.company\\.doublecmd$",
                                             "^com\\.mimestream\\.Mimestream$",
-                                            "^com\\.tdesktop\\.Telegram$"
+                                            "^com\\.tdesktop\\.Telegram$",
+                                            "^com\\.apple\\.ScreenSharing$"
                                         ],
                                         "file_paths": [
                                           "/wox-ui$"

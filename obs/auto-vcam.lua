@@ -1,6 +1,7 @@
 -- Runs the virtual camera only while some app uses a camera: apps see the
 -- OBS virtual camera even while it is off, showing a placeholder, so
--- nothing reminds to turn it off after a call.
+-- nothing reminds to turn it off after a call. See camera-users.sh for what
+-- counts as using a camera.
 
 local obs = obslua
 
@@ -78,7 +79,7 @@ end
 function script_description()
   return "Starts the virtual camera while any other app uses a camera and "
     .. "stops it " .. STOP_DELAY_NS / 1000000000 .. " seconds after the "
-    .. "last one stops."
+    .. "last one releases both the camera and the microphone."
 end
 
 function script_load(_)

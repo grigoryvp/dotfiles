@@ -398,7 +398,8 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
+                "display_uuid": "",
+                "capture_on_demand_display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,
@@ -432,7 +433,8 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
+                "display_uuid": "",
+                "capture_on_demand_display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,
@@ -466,7 +468,8 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
+                "display_uuid": "",
+                "capture_on_demand_display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,
@@ -979,38 +982,6 @@
         },
         {
             "prev_ver": 553648131,
-            "name": "macOS Audio Capture",
-            "uuid": "814dd7a9-3b17-4a32-8d6b-307b72cbe91d",
-            "id": "sck_audio_capture",
-            "versioned_id": "sck_audio_capture",
-            "settings": {},
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": true,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.monitor-on": [],
-                "libobs.monitor-off": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "monitoring_enabled": false,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 553648131,
             "name": "Blank",
             "uuid": "6deb7de6-fee0-499d-b2ae-0bae0cd67621",
             "id": "scene",
@@ -1107,63 +1078,8 @@
             "versioned_id": "scene",
             "settings": {
                 "custom_size": false,
-                "id_counter": 173,
+                "id_counter": 174,
                 "items": [
-                    {
-                        "name": "macOS Audio Capture",
-                        "source_uuid": "814dd7a9-3b17-4a32-8d6b-307b72cbe91d",
-                        "visible": true,
-                        "locked": true,
-                        "rot": 0.0,
-                        "scale_ref": {
-                            "x": 1920.0,
-                            "y": 1080.0
-                        },
-                        "align": 5,
-                        "bounds_type": 0,
-                        "bounds_align": 0,
-                        "bounds_crop": false,
-                        "crop_left": 0,
-                        "crop_top": 0,
-                        "crop_right": 0,
-                        "crop_bottom": 0,
-                        "id": 172,
-                        "group_item_backup": false,
-                        "pos": {
-                            "x": 0.0,
-                            "y": 0.0
-                        },
-                        "pos_rel": {
-                            "x": -1.7777777910232544,
-                            "y": -1.0
-                        },
-                        "scale": {
-                            "x": 1.0,
-                            "y": 1.0
-                        },
-                        "scale_rel": {
-                            "x": 1.0,
-                            "y": 1.0
-                        },
-                        "bounds": {
-                            "x": 0.0,
-                            "y": 0.0
-                        },
-                        "bounds_rel": {
-                            "x": 0.0,
-                            "y": 0.0
-                        },
-                        "scale_filter": "disable",
-                        "blend_method": "default",
-                        "blend_type": "normal",
-                        "show_transition": {
-                            "duration": 0
-                        },
-                        "hide_transition": {
-                            "duration": 0
-                        },
-                        "private_settings": {}
-                    },
                     {
                         "name": "Custom background v2",
                         "source_uuid": "945afb26-c2f2-4588-8177-331e36bf4fa0",
@@ -1564,8 +1480,6 @@
             "push-to-talk-delay": 0,
             "hotkeys": {
                 "OBSBasic.SelectScene": [],
-                "libobs.show_scene_item.172": [],
-                "libobs.hide_scene_item.172": [],
                 "libobs.show_scene_item.167": [],
                 "libobs.hide_scene_item.167": [],
                 "libobs.show_scene_item.166": [],
@@ -3355,7 +3269,53 @@
             },
             {
                 "path": "/Users/user/dotfiles/obs/capture-on-demand.lua",
-                "settings": {}
+                "settings": {
+                    "parked_audio": [
+                        {
+                            "source": {
+                                "prev_ver": 553648131,
+                                "name": "macOS Audio Capture",
+                                "uuid": "814dd7a9-3b17-4a32-8d6b-307b72cbe91d",
+                                "id": "sck_audio_capture",
+                                "versioned_id": "sck_audio_capture",
+                                "settings": {},
+                                "mixers": 255,
+                                "sync": 0,
+                                "flags": 0,
+                                "volume": 1.0,
+                                "balance": 0.5,
+                                "enabled": true,
+                                "muted": true,
+                                "push-to-mute": false,
+                                "push-to-mute-delay": 0,
+                                "push-to-talk": false,
+                                "push-to-talk-delay": 0,
+                                "hotkeys": {
+                                    "libobs.mute": [],
+                                    "libobs.unmute": [],
+                                    "libobs.monitor-on": [],
+                                    "libobs.monitor-off": [],
+                                    "libobs.push-to-mute": [],
+                                    "libobs.push-to-talk": []
+                                },
+                                "deinterlace_mode": 0,
+                                "deinterlace_field_order": 0,
+                                "monitoring_type": 0,
+                                "monitoring_enabled": false,
+                                "private_settings": {}
+                            },
+                            "items": [
+                                {
+                                    "scene": "339488d0-723a-4411-8a32-c2091eac6837",
+                                    "id": 172,
+                                    "order": 0,
+                                    "visible": true,
+                                    "locked": true
+                                }
+                            ]
+                        }
+                    ]
+                }
             }
         ]
     },

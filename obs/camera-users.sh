@@ -5,6 +5,10 @@
 # always in use by OBS while it runs. Control Center logs per-app attribution
 # for its menu bar indicator, and that log is the source here.
 #
+# The camera attribution may get lost when an app switches cameras during a
+# call, so an app that used a camera is listed until it releases the
+# microphone too.
+#
 # Usage: camera-users.sh OBS_PID STATE_FILE. Exits when OBS exits.
 
 obs_pid=$1
@@ -13,11 +17,47 @@ marker="Active activity attributions changed to"
 predicate="subsystem == \"com.apple.controlcenter\""
 predicate="$predicate AND category == \"sensor-indicators\""
 predicate="$predicate AND eventMessage BEGINSWITH \"$marker\""
+nl='
+'
+users=
+
+# Reads log lines from stdin. With "live" argument updates the state file
+# after each change.
+track_users() {
+  while IFS= read -r line; do
+    case $line in
+      # The log header quotes the predicate, marker included.
+      *"$marker ["*) ;;
+      *) continue ;;
+    esac
+    prev=$users
+    users=
+    old_ifs=$IFS
+    IFS='"'
+    for item in ${line#*"$marker"}; do
+      app=${item#*:}
+      case $item in
+        *:com.obsproject.obs-studio) continue ;;
+        cam:*) ;;
+        mic:*)
+          case $nl$prev in
+            *"$nl$app$nl"*) ;;
+            *) continue ;;
+          esac ;;
+        *) continue ;;
+      esac
+      case $nl$users in
+        *"$nl$app$nl"*) ;;
+        *) users=$users$app$nl ;;
+      esac
+    done
+    IFS=$old_ifs
+    [ "$1" != live ] || write_users
+  done
+}
 
 write_users() {
-  grep -o '"cam:[^"]*"' \
-    | sed -e 's/^"cam://' -e 's/"$//' \
-    | grep -vx com.obsproject.obs-studio > "$state.tmp"
+  printf '%s' "$users" > "$state.tmp"
   mv -f "$state.tmp" "$state"
 }
 
@@ -43,14 +83,11 @@ watch_pid=$!
 trap 'kill "$log_pid" "$watch_pid" 2>/dev/null; rm -f "$fifo"' EXIT
 trap 'exit' HUP INT TERM
 
-# Only changes are logged: the last one in the history is the current state.
-/usr/bin/log show --style compact --last 1d --predicate "$predicate" \
-  | tail -n 1 \
-  | write_users
+# Only changes are logged, so the current state is rebuilt from the history.
+# Not a pipe: it would set $users in a subshell.
+track_users <<EOF
+$(/usr/bin/log show --style compact --last 1d --predicate "$predicate")
+EOF
+write_users
 
-while IFS= read -r line; do
-  case $line in
-    # The stream header quotes the predicate, marker included.
-    *"$marker ["*) printf '%s\n' "$line" | write_users ;;
-  esac
-done <&3
+track_users live <&3

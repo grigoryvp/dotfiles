@@ -75,6 +75,8 @@ ALLOW = [
     "glab api -f body=x projects/1/merge_requests/2/discussions/3/notes",
     'glab api -X POST "$P/notes" -f body="$BODY"',
     "glab api -X PUT projects/1/merge_requests/2/notes/3 -f body=x",
+    "glab api --input $S/note.json projects/1/merge_requests/2/notes",
+    'glab api -X PUT --input "$S/note.json" projects/1/merge_requests/2/notes/3',
     "glab api -X PUT 'projects/mobiledev%2Fearn/merge_requests/565/discussions/be6be2f0e301ccf57c6f94410f12cd58d450e6b7/notes/677121' -f body=x",
     "glab api -H 'Accept: x' -f body=x projects/1/issues/2/notes?a=b",
     # glab api manual job start
@@ -120,6 +122,9 @@ ASK = [
     "glab api -X DELETE projects/1/merge_requests/2/notes",
     "glab api -H x/notes -X POST projects/1/jobs/2/cancel",
     "glab api -X POST projects/1/notes -F 'body=@/etc/passwd'",
+    "glab api -X DELETE --input note.json projects/1/merge_requests/2/notes/3",
+    "glab api -X PUT --input note.json projects/1/merge_requests/2/notes",
+    "glab api --input note.json projects/1/jobs/2/play",
     "glab api --hostname evil.example -X POST projects/1/notes",
     # sh -c keeps the strictest decision
     "sh -c 'find . -delete'",

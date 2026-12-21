@@ -203,6 +203,11 @@ GLAB_API_ALLOWED = {
     "POST": re.compile(r"/notes$|(?:^|/)jobs/[^/]+/(?:play|retry)$|(?:^|/)pipeline$"),
     "PUT": re.compile(r"/notes/\d+$"),
 }
+# Comments only: a file's text can already get there via -f body="$(cat file)"
+GLAB_API_INPUT_FILE_ALLOWED = {
+    "POST": re.compile(r"/notes$"),
+    "PUT": re.compile(r"/notes/\d+$"),
+}
 
 
 def glab_api_danger(args: list[str]) -> str | None:
@@ -210,6 +215,7 @@ def glab_api_danger(args: list[str]) -> str | None:
     method = None
     fields = False
     endpoint = None
+    input_file = None
     args = [unquote(v) for v in args]
     while args:
         name, _, value = args.pop(0).partition("=")
@@ -232,17 +238,23 @@ def glab_api_danger(args: list[str]) -> str | None:
             case "--input" if value in ("-", ""):
                 fields = True
             case "--input":
-                return f"glab api --input {value}"
+                input_file = value
+                fields = True
             # The URL with its query would go to an arbitrary host
             case "--hostname" if value not in glab_hosts():
                 return f"glab api --hostname {value}"
             case _ if endpoint is None and not name.startswith("-"):
                 endpoint = name + ("=" + value if value else "")
     method = (method or ("POST" if fields else "GET")).upper()
+    path = endpoint.partition("?")[0] if endpoint else None
+    if input_file is not None:
+        allowed = GLAB_API_INPUT_FILE_ALLOWED.get(method)
+        if not (allowed and path and allowed.search(path)):
+            return f"glab api --input {input_file}"
     # Posting or editing comments, starting or retrying jobs and
     # creating pipelines is always fine
     allowed = GLAB_API_ALLOWED.get(method)
-    if allowed and endpoint and allowed.search(endpoint.partition("?")[0]):
+    if allowed and path and allowed.search(path):
         return None
     if method != "GET":
         return f"glab api {method}"

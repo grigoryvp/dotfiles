@@ -201,7 +201,7 @@ GLAB_API_VALUE_OPTIONS = {
 
 GLAB_API_ALLOWED = {
     "POST": re.compile(r"/notes$|(?:^|/)jobs/[^/]+/(?:play|retry)$|(?:^|/)pipeline$"),
-    "PUT": re.compile(r"/notes/\d+$"),
+    "PUT": re.compile(r"/notes/\d+$|/discussions/[0-9a-f]+$"),
 }
 # Comments only: a file's text can already get there via -f body="$(cat file)"
 GLAB_API_INPUT_FILE_ALLOWED = {
@@ -257,7 +257,7 @@ def glab_api_danger(args: list[str]) -> str | None:
     if allowed and path and allowed.search(path):
         return None
     if method != "GET":
-        return f"glab api {method}"
+        return f"glab api {method} {endpoint or ''}".rstrip()
     return None
 
 
@@ -640,7 +640,7 @@ def main() -> None:
     if not request:
         sys.exit(0)
 
-    decision = decide(request["tool_input"]["command"])
+    decision = decide(request["tool_input"]["command"], State(cwd=request.get("cwd")))
     event = request["hook_event_name"]
     if decision is True:
         print(

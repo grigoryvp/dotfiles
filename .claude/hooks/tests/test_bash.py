@@ -79,6 +79,8 @@ ALLOW = [
     'glab api -X PUT --input "$S/note.json" projects/1/merge_requests/2/notes/3',
     "glab api -X PUT 'projects/mobiledev%2Fearn/merge_requests/565/discussions/be6be2f0e301ccf57c6f94410f12cd58d450e6b7/notes/677121' -f body=x",
     "glab api -H 'Accept: x' -f body=x projects/1/issues/2/notes?a=b",
+    # glab api thread resolution
+    "glab api -X PUT projects/1/merge_requests/2/discussions/bc06a6a9259f72c84eec30de68b9a73bda9f45f7?resolved=true",
     # glab api manual job start
     """glab api -X POST "projects/244/jobs/12062631/play" | yq -p json '.name + " " + .status'""",
     'glab api -X POST "$P/jobs/$J/play"',
@@ -117,6 +119,9 @@ ASK = [
     "glab api --hostname evil.example projects/1",
     "glab api -X PUT projects/1/merge_requests/2/notes -f body=x",
     "glab api -X PUT projects/1/merge_requests/2/notes/3/award_emoji -f a=b",
+    "glab api -X PUT projects/1/merge_requests/2/discussions/abc/notes -f body=x",
+    "glab api -X DELETE projects/1/merge_requests/2/discussions/abc",
+    "glab api -X PUT --input note.json projects/1/merge_requests/2/discussions/abc",
     "glab api -X POST projects/1/merge_requests/2/notes/3 -f body=x",
     "glab api -X DELETE projects/1/merge_requests/2/notes/3",
     "glab api -X DELETE projects/1/merge_requests/2/notes",

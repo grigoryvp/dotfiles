@@ -201,7 +201,7 @@ GLAB_API_VALUE_OPTIONS = {
 
 GLAB_API_ALLOWED = {
     "POST": re.compile(r"/notes$|(?:^|/)jobs/[^/]+/(?:play|retry)$|(?:^|/)pipeline$"),
-    "PUT": re.compile(r"/notes/\d+$|/discussions/[0-9a-f]+$"),
+    "PUT": re.compile(r"/notes/\d+$|/discussions/(?:[0-9a-f]+|\$\w+|\$\{\w+\})$"),
 }
 # Comments only: a file's text can already get there via -f body="$(cat file)"
 GLAB_API_INPUT_FILE_ALLOWED = {

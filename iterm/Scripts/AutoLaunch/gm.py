@@ -17,6 +17,7 @@
 #   updates a clone picked in the UI.
 # - Archive: archives projects on GitHub and GitLab.
 # - Merge requests: copies the URL of the active tab's branch request.
+# - Origin: copies the browser URL of the active tab's repo.
 # - Tabs: opens a named tab per worktree, types `claude` and the stack's
 #   dependency install there, and closes it when the worktree is removed.
 # - Status: progress and outcome of the user's commands go to Observability
@@ -595,23 +596,29 @@ async def gitlab_request_url(
     return pick_request(json.loads(output), "opened", "web_url")
 
 
-# Host, project path and branch of any checkout, not only of GM's worktrees.
-async def checkout_branch(directory: Path) -> tuple[str, str, str] | None:
-    git = ["git", "-C", str(directory)]
-    remote = await run_cli(*git, "remote", "get-url", "origin")
+# Host and project path of any checkout, not only of GM's worktrees.
+async def checkout_origin(directory: Path) -> tuple[str, str] | None:
+    remote = await run_cli("git", "-C", str(directory), "remote", "get-url", "origin")
     if remote is None:
         return None
     parsed = parse_repo_url(remote)
     if parsed is None:
         report(f"not a repo URL: {remote.strip()}")
         return None
-    branch = await run_cli(*git, "branch", "--show-current")
+    return parsed[0], parsed[1]
+
+
+async def checkout_branch(directory: Path) -> tuple[str, str, str] | None:
+    origin = await checkout_origin(directory)
+    if origin is None:
+        return None
+    branch = await run_cli("git", "-C", str(directory), "branch", "--show-current")
     if branch is None:
         return None
     if not branch.strip():
         report(f"detached HEAD in {directory}")
         return None
-    return parsed[0], parsed[1], branch.strip()
+    return origin[0], origin[1], branch.strip()
 
 
 # A description of what removal would lose, or None if nothing.
@@ -1175,20 +1182,26 @@ async def main(connection):
     async def gm_merge_done(worktree: str):
         run_command(f"gm MERGE {Path(worktree).name}", merge_worktree(Path(worktree)))
 
-    async def copy_request_url():
+    async def active_directory() -> Path | None:
         window = app.current_window
         tab = window.current_tab if window else None
         if tab is None:
             report("no active iTerm tab")
-            return
+            return None
         # The shell of a GM tab may have left the worktree.
         directory = await tab.async_get_variable("user.worktree")
         if directory is None and tab.current_session is not None:
             directory = await tab.current_session.async_get_variable("path")
         if not directory:
             report("no directory in the active tab")
+            return None
+        return Path(directory)
+
+    async def copy_request_url():
+        directory = await active_directory()
+        if directory is None:
             return
-        found = await checkout_branch(Path(directory))
+        found = await checkout_branch(directory)
         if found is None:
             return
         host, path, branch = found
@@ -1209,6 +1222,23 @@ async def main(connection):
     @iterm2.RPC
     async def gm_mr():
         run_command("gm MR", copy_request_url(), alert=True)
+
+    async def copy_origin_url():
+        directory = await active_directory()
+        if directory is None:
+            return
+        origin = await checkout_origin(directory)
+        if origin is None:
+            return
+        # Not the remote URL itself: it may be SSH or carry credentials.
+        url = f"https://{origin[0]}/{origin[1]}"
+        await copy_to_clipboard(url)
+        await finish_command(f"copied {url}")
+
+    # Called by wox/plugins/single-file/gm.py; no UI.
+    @iterm2.RPC
+    async def gm_origin():
+        run_command("gm ORIGIN", copy_origin_url(), alert=True)
 
     @iterm2.RPC
     async def gm_rm():
@@ -1243,6 +1273,7 @@ async def main(connection):
     await gm_merge.async_register(connection)
     await gm_merge_done.async_register(connection)
     await gm_mr.async_register(connection)
+    await gm_origin.async_register(connection)
     await gm_rm.async_register(connection)
     await gm_rm_done.async_register(connection)
     await gm_rm_force.async_register(connection)

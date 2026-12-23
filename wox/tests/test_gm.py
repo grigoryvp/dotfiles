@@ -19,7 +19,8 @@ def cache(tmp_path, monkeypatch) -> Path:
 
 
 def test_commands_invoke_rpcs(run_query):
-    for name in ["new", "go", "sync", "rm", "merge", "mr", "archive", "refresh"]:
+    names = ["new", "go", "sync", "rm", "merge", "mr", "origin", "archive"]
+    for name in [*names, "refresh"]:
         _, invoked = run_query(gm, "gm", name)
         assert invoked == [f"gm_{name}()"], name
 

@@ -1090,3 +1090,34 @@ def test_mr_failures(remote, requests, clipboard, monkeypatch, posts):
     git("-C", remote.clone, "remote", "set-url", "origin", "git@gl.org:g/r.git")
     assert failure(FakeTab("r", [str(feat)])) == "no CLI for gl.org"
     assert clipboard == []
+
+
+def copy_origin(monkeypatch, posts, tab: FakeTab) -> dict:
+    return run_rpc(monkeypatch, posts, [FakeWindow([tab])], "gm_origin")
+
+
+def test_origin_copies_the_url(remote, clipboard, monkeypatch, posts):
+    detached = add_worktree(remote, "r--old", None)
+    for origin in ["git@gl.org:g/sub/r.git", "https://user:token@gl.org/g/sub/r"]:
+        git("-C", remote.clone, "remote", "set-url", "origin", origin)
+        posts.clear()
+        finish = copy_origin(monkeypatch, posts, FakeTab("r", [str(detached)]))
+        url = "https://gl.org/g/sub/r"
+        assert (finish["ok"], finish["text"]) == (True, f"copied {url}")
+        assert clipboard[-1] == url
+        alerts = [p["text"] for p in posts if p["command"] == "alert"]
+        assert alerts == [f"gm ORIGIN: copied {url}"]
+
+
+def test_origin_failures(remote, clipboard, monkeypatch, posts):
+    def failure(tab: FakeTab) -> str:
+        posts.clear()
+        finish = copy_origin(monkeypatch, posts, tab)
+        assert finish["ok"] is False
+        return finish["text"]
+
+    assert failure(FakeTab("r", [])) == "no directory in the active tab"
+    assert failure(FakeTab("r", [str(remote.docs)])).startswith("git failed: ")
+    git("-C", remote.clone, "remote", "set-url", "origin", "/local/r")
+    assert failure(FakeTab("r", [str(remote.clone)])) == "not a repo URL: /local/r"
+    assert clipboard == []

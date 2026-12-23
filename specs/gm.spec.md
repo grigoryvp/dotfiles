@@ -40,6 +40,8 @@ with first-class access to tabs and sessions.
   missing.
 - `gm mr` (done, not tested end to end): copies the URL of the pull or
   merge request of the active tab's branch to the clipboard.
+- `gm origin` (done, not tested end to end): copies the browser URL of the
+  active tab's repo to the clipboard.
 - `gm sync` (done, not tested end to end): opens the missing tabs of all
   worktrees, as `gm go` would for each.
 - `gm archive` (done, not tested end to end): picks a project and
@@ -501,6 +503,12 @@ below). Dismissing either chooser or a failure does nothing.
   command. The outcome, success or failure, is also shown over the screen
   (`alert`, see `specs/observability.spec.md`), since nothing else shows
   it.
+- **`gm origin`** (done, not tested end to end): RPC `gm_origin()`, no UI.
+  The directory and `origin` are found as in `gm mr`, but no branch is
+  needed, so a detached HEAD works. The URL is `https://<host>/<path>`
+  rather than the remote itself, which may be SSH or carry credentials.
+  It goes to the clipboard and the success text, and the outcome is shown
+  over the screen as in `gm mr`.
 - **Source of truth** for existing worktrees is `git worktree list` across the
   clones in `~/git`; GM keeps no separate state. Every listing, for `gm new`,
   `gm go`, `gm rm` and `gm merge` alike, runs `git worktree prune` first, so worktrees

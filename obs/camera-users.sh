@@ -7,7 +7,8 @@
 #
 # The camera attribution may get lost when an app switches cameras during a
 # call, so an app that used a camera is listed until it releases the
-# microphone too.
+# microphone too. An app restarting its media may also release both for a few
+# seconds and get the microphone back without the camera.
 #
 # Usage: camera-users.sh OBS_PID STATE_FILE. Exits when OBS exits.
 
@@ -19,7 +20,11 @@ predicate="$predicate AND category == \"sensor-indicators\""
 predicate="$predicate AND eventMessage BEGINSWITH \"$marker\""
 nl='
 '
+# Matches STOP_DELAY_NS in auto-vcam.lua.
+grace=15
 users=
+# "app seconds" lines: when an app was last listed.
+recent=
 
 # Reads log lines from stdin. With "live" argument updates the state file
 # after each change.
@@ -30,9 +35,20 @@ track_users() {
       *"$marker ["*) ;;
       *) continue ;;
     esac
-    prev=$users
-    users=
+    # Event time, without milliseconds.
+    now=$(date -j -f '%Y-%m-%d %H:%M:%S' "${line%%.*}" +%s) || continue
     old_ifs=$IFS
+    IFS=$nl
+    kept=
+    for entry in $recent; do
+      [ $((now - ${entry##* })) -gt $grace ] || kept=$kept$entry$nl
+    done
+    # Listed apps stay listed until this event.
+    for app in $users; do
+      kept="$kept$app $now$nl"
+    done
+    recent=$kept
+    users=
     IFS='"'
     for item in ${line#*"$marker"}; do
       app=${item#*:}
@@ -40,8 +56,8 @@ track_users() {
         *:com.obsproject.obs-studio) continue ;;
         cam:*) ;;
         mic:*)
-          case $nl$prev in
-            *"$nl$app$nl"*) ;;
+          case $nl$recent in
+            *"$nl$app "*) ;;
             *) continue ;;
           esac ;;
         *) continue ;;

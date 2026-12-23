@@ -25,6 +25,10 @@ def shell_function(name: str) -> str:
     return m.group(1)
 
 
+# Flags of `1mcp serve` in the launch agent that take no value.
+SWITCHES = ("--enable-auth", "--enable-async-loading")
+
+
 def flag_values(args: list[str], switches: tuple[str, ...] = ()) -> dict[str, str]:
     flags = {}
     for i, arg in enumerate(args):
@@ -176,11 +180,11 @@ def test_launch_agent() -> None:
     assert agent["Label"] == "app.1mcp.agent"
     args = agent["ProgramArguments"]
     assert args[1] == "serve"
-    flags = flag_values(args[2:], switches=("--enable-auth",))
+    flags = flag_values(args[2:], switches=SWITCHES)
     assert flags["--transport"] == "http"
     assert flags["--host"] == "127.0.0.1"
     assert flags["--external-url"] == f"http://127.0.0.1:{flags['--port']}"
-    assert "--enable-auth" in args
+    assert set(SWITCHES) <= set(args)
     assert (
         agent["EnvironmentVariables"]["PATH"].split(":")[0] == f"{home}/dotfiles/1mcp"
     )
@@ -190,7 +194,7 @@ def test_launch_agent() -> None:
 def test_readme_clients_use_launch_agent_port() -> None:
     agent, _ = launch_agent()
     args = agent["ProgramArguments"][2:]
-    port = flag_values(args, switches=("--enable-auth",))["--port"]
+    port = flag_values(args, switches=SWITCHES)["--port"]
     readme = (REPO / "README.md").read_text()
     urls = re.findall(r"mcp add .*1mcp.*?(http://\S+)", readme)
     assert len(urls) == 3

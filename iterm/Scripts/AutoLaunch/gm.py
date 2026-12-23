@@ -11,7 +11,8 @@
 # - Worktrees: clones into ~/git on first use, creates worktrees in
 #   ~/Documents, merges them into the default branch, removes them after
 #   checking for unpushed work.
-# - New projects: creates private GitHub repos and their first worktree.
+# - New projects: creates private GitHub or GitLab repos and their first
+#   worktree.
 # - Fetch: clones a repo by URL into ~/git only, to read its code, or
 #   updates a clone picked in the UI.
 # - Archive: archives projects on GitHub and GitLab.
@@ -66,23 +67,38 @@ def project_order(project: dict) -> tuple:
     return (not own, not private, rank, host, project["path"])
 
 
+def read_cache() -> dict:
+    try:
+        return json.loads(CACHE_PATH.read_text())
+    except FileNotFoundError:
+        return {"projects": []}
+
+
+def write_cache(cache: dict) -> None:
+    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    # Readers must never see a partially written file.
+    tmp_path = CACHE_PATH.with_suffix(".tmp")
+    tmp_path.write_text(json.dumps(cache, indent=2))
+    os.replace(tmp_path, CACHE_PATH)
+
+
 # Synchronous so that concurrent fetches can't interleave read and write.
 # Each fetched project is {"path": str, "private": bool, "own": bool}, own
 # meaning it's in the user's namespace.
 def update_cache(host: str, fetched: list[dict]) -> None:
-    try:
-        projects = json.loads(CACHE_PATH.read_text())["projects"]
-    except FileNotFoundError:
-        projects = []
-    projects = [p for p in projects if p["host"] != host]
+    cache = read_cache()
+    projects = [p for p in cache["projects"] if p["host"] != host]
     projects += [{"host": host, **p} for p in fetched]
     projects.sort(key=project_order)
-    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    # Readers must never see a partially written file.
-    tmp_path = CACHE_PATH.with_suffix(".tmp")
-    tmp_path.write_text(json.dumps({"projects": projects}, indent=2))
-    os.replace(tmp_path, CACHE_PATH)
+    write_cache({**cache, "projects": projects})
     print(f"{host}: {len(fetched)} projects")
+
+
+# Hosts with a token, which `gm create` offers.
+def update_hosts(hosts: list[str]) -> None:
+    rank = {host: i for i, host in enumerate(HOST_ORDER)}
+    hosts = sorted(set(hosts), key=lambda h: (rank.get(h, len(HOST_ORDER)), h))
+    write_cache({**read_cache(), "hosts": hosts})
 
 
 # Returns the project count, None on failure.
@@ -236,40 +252,47 @@ async def has_token(*args: str) -> bool:
     return proc.returncode == 0 and bool(stdout.strip())
 
 
-# Returns the outcome for the command's result. A CLI that isn't logged in isn't
-# an error, so it's skipped without reporting.
+# Returns the outcome for the command's result and whether the host has a
+# token. A CLI that isn't logged in isn't an error, so it's skipped without
+# reporting.
 async def fetch_host(
     host: str,
     cli: str | None,
     token_args: list[str],
     fetch: Callable[[str, str], Awaitable[int | None]],
-) -> str:
+) -> tuple[str, bool]:
     if cli is None:
-        return f"{host} no CLI"
+        return f"{host} no CLI", False
     if not await has_token(cli, *token_args):
         print(f"{host}: not authenticated")
-        return f"{host} not authenticated"
+        return f"{host} not authenticated", False
     count = await fetch(cli, host)
-    return f"{host} failed" if count is None else f"{host} {count} projects"
+    return f"{host} failed" if count is None else f"{host} {count} projects", True
 
 
 # Hosts are read on every refresh, so a new login needs no restart.
 async def fetch_projects(gh: str | None, glab: str | None) -> str:
+    github, gitlab = gh_hosts(), glab_hosts()
     fetches = [
         fetch_host(host, gh, ["auth", "token", "--hostname", host], fetch_github)
-        for host in gh_hosts()
+        for host in github
     ] + [
         fetch_host(host, glab, ["config", "get", "token", "--host", host], fetch_gitlab)
-        for host in glab_hosts()
+        for host in gitlab
     ]
     # An exception in one fetch must not stop the refresh loop.
     results = await asyncio.gather(*fetches, return_exceptions=True)
     outcomes = []
-    for result in results:
+    logged_in = []
+    for host, result in zip(github + gitlab, results):
         if isinstance(result, BaseException):
             report(f"fetch failed: {result!r}")
-        else:
-            outcomes.append(result)
+            continue
+        outcome, has_token = result
+        outcomes.append(outcome)
+        if has_token:
+            logged_in.append(host)
+    update_hosts(logged_in)
     return ", ".join(outcomes) or "no hosts logged in to"
 
 
@@ -296,6 +319,41 @@ metadata:
   name: {name}
   tab: {name}
 """
+
+
+# Private, with a README for a default branch to start from, in the user's
+# namespace. Returns "<owner>/<name>", None on failure.
+async def create_github_repo(gh: str, host: str, name: str) -> str | None:
+    # `repo create` has no --hostname.
+    output = await run_cli(
+        gh, "repo", "create", name, "--private", "--add-readme", env={"GH_HOST": host}
+    )
+    if output is None:
+        return None
+    # Without a TTY gh prints only the URL: https://<host>/<owner>/<name>.
+    return "/".join(output.strip().split("/")[-2:])
+
+
+# `glab repo create` also inits or clones a local repo in the current dir.
+async def create_gitlab_repo(glab: str, host: str, name: str) -> str | None:
+    output = await run_cli(
+        glab,
+        "api",
+        "--hostname",
+        host,
+        "projects",
+        "--method",
+        "POST",
+        "--raw-field",
+        f"path={name}",
+        "--raw-field",
+        "visibility=private",
+        "--field",
+        "initialize_with_readme=true",
+    )
+    if output is None:
+        return None
+    return json.loads(output)["path_with_namespace"]
 
 
 # The CLIs clone with the protocol and credentials from their own config;
@@ -853,24 +911,29 @@ async def main(connection):
             await open_tab(worktree, repo.name, branch, install_command(worktree))
         await finish_command()
 
-    async def create_project(name: str):
-        if gh is None:
-            report("no gh to create a repo")
-            return
+    async def create_project(name: str, host: str):
         if not REPO_NAME.fullmatch(name):
             report(f"invalid repo name: {name}")
             return
-        progress(f"creating {name}")
-        output = await run_cli(gh, "repo", "create", name, "--private", "--add-readme")
-        if output is None:
+        cli = host_cli(host)
+        if cli is None:
+            report(f"no CLI to create a repo on {host}")
             return
-        # Without a TTY gh prints only the URL: https://github.com/<owner>/<name>.
-        path = "/".join(output.strip().split("/")[-2:])
+        progress(f"creating {name} on {host}")
+        fetch: Callable[[str, str], Awaitable[int | None]]
+        if cli == gh:
+            path = await create_github_repo(cli, host, name)
+            fetch = fetch_github
+        else:
+            path = await create_gitlab_repo(cli, host, name)
+            fetch = fetch_gitlab
+        if path is None:
+            return
         # So that gm new lists it before the periodic refresh.
-        run_in_background(fetch_github(gh, "github.com"))
+        run_in_background(fetch(cli, host))
         catalog_info = CATALOG_INFO_TEMPLATE.format(name=name)
         await new_worktree(
-            f"github.com/{path}",
+            f"{host}/{path}",
             CREATE_BRANCH,
             lambda worktree: (worktree / CATALOG_INFO).write_text(catalog_info),
         )
@@ -983,10 +1046,11 @@ async def main(connection):
         name = f"{Path(project).name}--{branch.replace('/', '-')}"
         run_command(f"gm NEW {name}", new_worktree(project, branch))
 
-    # Called by wox/plugins/single-file/gm.py with the new repo's name.
+    # Called by wox/plugins/single-file/gm.py with the new repo's name and
+    # one of the hosts from the cache.
     @iterm2.RPC
-    async def gm_create(name: str):
-        run_command(f"gm CREATE {name}", create_project(name))
+    async def gm_create(name: str, host: str):
+        run_command(f"gm CREATE {name} on {host}", create_project(name, host))
 
     # Called by wox/plugins/single-file/gm.py with the URL as typed.
     @iterm2.RPC

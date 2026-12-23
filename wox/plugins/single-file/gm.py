@@ -89,6 +89,14 @@ def cache_status() -> dict[str, str]:
     }
 
 
+# Hosts the CLIs have tokens for, as of the last refresh.
+def logged_in_hosts() -> list[str]:
+    try:
+        return json.loads(CACHE_PATH.read_text()).get("hosts", [])
+    except (FileNotFoundError, ValueError):
+        return []
+
+
 def observability_read() -> dict | None:
     body = json.dumps({"command": "observability_read"}).encode()
     try:
@@ -167,7 +175,7 @@ class GitManager:
         elif query.command == "new":
             results = [self.rpc_result("new", "Open the project picker")]
         elif query.command == "create":
-            results = [self.create_result(query.search.strip())]
+            results = self.create_results(query.search.strip())
         elif query.command == "fetch":
             results = [self.fetch_result(query.search.strip())]
         elif query.command == "go":
@@ -227,19 +235,28 @@ class GitManager:
             actions=[ResultAction(name="Open", action=run)],
         )
 
-    def create_result(self, name: str) -> Result:
+    # One result per host to create the repo on.
+    def create_results(self, name: str) -> list[Result]:
         if not REPO_NAME.fullmatch(name):
             sub_title = "Invalid name" if name else "Type a name"
-            return Result(title="gm create <name>", sub_title=sub_title, icon=ICON)
+            return [Result(title="gm create <name>", sub_title=sub_title, icon=ICON)]
+        hosts = logged_in_hosts()
+        if not hosts:
+            sub_title = "No hosts logged in to, try gm refresh"
+            return [Result(title=f"gm create {name}", sub_title=sub_title, icon=ICON)]
+        return [self.create_result(name, host) for host in hosts]
+
+    def create_result(self, name: str, host: str) -> Result:
+        expression = f'gm_create(name: "{name}", host: {iterm_string(host)})'
 
         async def run(ctx: Context, _: ActionContext) -> None:
-            error = await invoke_iterm(f'gm_create(name: "{name}")')
+            error = await invoke_iterm(expression)
             if error:
                 await self.api.notify(ctx, f"gm create: {error}")
 
         return Result(
-            title=f"gm create {name}",
-            sub_title="Create a private GitHub repo with a README, branch new",
+            title=f"gm create {name} on {host}",
+            sub_title="Create a private repo with a README, branch new",
             icon=ICON,
             actions=[ResultAction(name="Create", action=run)],
         )

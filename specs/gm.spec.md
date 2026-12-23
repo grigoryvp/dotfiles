@@ -28,8 +28,8 @@ with first-class access to tabs and sessions.
 
 - `gm new` (done): picks a project and a branch, creates a worktree and a
   tab, and installs dependencies there.
-- `gm create <name>` (done): creates a private GitHub repo and continues
-  as `gm new` with branch `new`.
+- `gm create <name>` (done): creates a private repo on a GitHub or GitLab
+  host and continues as `gm new` with branch `new`.
 - `gm fetch <url>` (done, not tested end to end): clones a repo into
   `~/git` only, to read its code before (or instead of) `gm new`. Without
   a URL, picks a clone in `~/git` and updates it.
@@ -73,12 +73,15 @@ Hammerspoon: completion callback -> hs.task osascript
 iTerm script: RPC gm_new_done(project, branch) -> clone, worktree, tab
 ```
 
-`gm create` takes the name in Wox itself, so there is no Hammerspoon UI:
+`gm create` takes the name in Wox itself and offers one result per host
+from the cache, so there is no Hammerspoon UI:
 
 ```
-Wox (gm create <name>, Enter)
-  -> osascript: invoke API expression "gm_create(name: \"<name>\")"
-iTerm script: RPC gm_create(name) -> gh repo create, then as gm_new_done()
+Wox (gm create <name>, pick a host, Enter)
+  -> osascript: invoke API expression
+       "gm_create(name: \"<name>\", host: \"<host>\")"
+iTerm script: RPC gm_create(name, host) -> create the repo, then as
+  gm_new_done()
 ```
 
 `gm fetch` is the same with `gm_fetch(url: "<url>")`; the URL is passed as
@@ -241,8 +244,11 @@ below). Dismissing either chooser or a failure does nothing.
   The prefix avoids clashes with other tools named `gm`. Each part keeps the
   path in a constant that names the other users.
 - **Cache format**: `{"projects": [{"host": "github.com", "path":
-  "owner/repo", "private": true, "own": true}, ...]}`, `own` meaning the
-  project is in the user's namespace on that host. Sorted into own private,
+  "owner/repo", "private": true, "own": true}, ...], "hosts":
+  ["github.com", ...]}`, `own` meaning the project is in the user's
+  namespace on that host. `hosts` are the ones with a token as of the last
+  refresh, in host order, for `gm create`: hosts and tokens are the iTerm
+  script's business, and the Wox plugin only reads the cache. Sorted into own private,
   own public, others' private and others' public; within each, github.com,
   then gitlab.com, then other hosts by name, then by path. Written atomically
   (temp file + `os.replace()`) so readers never see a partial file. Each fetch
@@ -395,11 +401,17 @@ below). Dismissing either chooser or a failure does nothing.
 - **`gm create`** (done): the name must match
   `[A-Za-z0-9_.][A-Za-z0-9_.-]*` (characters GitHub keeps, no leading `-`
   that gh would take for an option), checked by both the Wox plugin and the
-  iTerm script; it also needs no escaping in the iTerm expression. `gh repo
-  create <name> --private --add-readme` creates it under the gh user; the
-  README gives it a default branch to start from. Without a TTY gh prints
-  only the repo URL, whose last two parts are `<owner>/<name>`. Then a
-  GitHub fetch for the project list runs in the background, and the rest is
+  iTerm script; it also needs no escaping in the iTerm expression. The
+  repo is private, in the user's namespace, with a README that gives it a
+  default branch to start from. On a gh host `gh repo create <name>
+  --private --add-readme` with the host in `GH_HOST`; without a TTY gh
+  prints only the repo URL, whose last two parts are `<owner>/<name>`. On a
+  glab host `glab api --hostname <host> --method POST projects` with
+  `path=<name>`, `visibility=private` and `initialize_with_readme=true`,
+  taking `path_with_namespace` from the answer: `glab repo create` also
+  inits or clones a local repo in the current dir (glab 1.106). Then a
+  fetch of that host for the project list runs in the background, and the
+  rest is
   `gm new` with branch `new`: clone, worktree `~/Documents/<name>--new` off
   `origin/HEAD`, tab. Before the tab opens, an uncommitted Backstage
   `catalog-info.yaml` with `metadata.name` and `metadata.tab` set to the

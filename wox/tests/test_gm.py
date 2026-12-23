@@ -6,6 +6,16 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import gm
+import pytest
+
+
+# Written by the iTerm script; `gm create` reads the hosts from it.
+@pytest.fixture(autouse=True)
+def cache(tmp_path, monkeypatch) -> Path:
+    path = tmp_path / "projects.json"
+    path.write_text(json.dumps({"projects": [], "hosts": ["github.com"]}))
+    monkeypatch.setattr(gm, "CACHE_PATH", path)
+    return path
 
 
 def test_commands_invoke_rpcs(run_query):
@@ -14,12 +24,39 @@ def test_commands_invoke_rpcs(run_query):
         assert invoked == [f"gm_{name}()"], name
 
 
-def test_create(run_query):
+def test_create(run_query, cache):
     _, invoked = run_query(gm, "gm", "create", " my-repo ")
-    assert invoked == ['gm_create(name: "my-repo")']
+    assert invoked == ['gm_create(name: "my-repo", host: "github.com")']
     results, invoked = run_query(gm, "gm", "create", "bad name")
     assert invoked == []
     assert results[0].sub_title == "Invalid name"
+
+
+def test_create_offers_each_host(run_query, cache):
+    cache.write_text(json.dumps({"projects": [], "hosts": ["github.com", "x.org"]}))
+    results, invoked = run_query(gm, "gm", "create", "r")
+    assert [r.title for r in results] == [
+        "gm create r on github.com",
+        "gm create r on x.org",
+    ]
+    assert invoked == [
+        'gm_create(name: "r", host: "github.com")',
+        'gm_create(name: "r", host: "x.org")',
+    ]
+
+
+def test_create_without_hosts(run_query, cache):
+    # A cache of an older iTerm script has no hosts.
+    for text in [json.dumps({"projects": []}), json.dumps({"hosts": []})]:
+        cache.write_text(text)
+        results, invoked = run_query(gm, "gm", "create", "r")
+        assert invoked == []
+        assert [r.sub_title for r in results] == [
+            "No hosts logged in to, try gm refresh"
+        ]
+    cache.unlink()
+    results, invoked = run_query(gm, "gm", "create", "r")
+    assert invoked == []
 
 
 def test_fetch_escapes_url(run_query):
@@ -60,7 +97,7 @@ def test_observability_status():
 
 
 def test_cache_status(tmp_path, monkeypatch):
-    monkeypatch.setattr(gm, "CACHE_PATH", tmp_path / "projects.json")
+    monkeypatch.setattr(gm, "CACHE_PATH", tmp_path / "missing.json")
     assert gm.cache_status() == {"Cache": "missing"}
     projects = [{"host": "github.com"}, {"host": "github.com"}, {"host": "x.org"}]
     gm.CACHE_PATH.write_text(json.dumps({"projects": projects}))

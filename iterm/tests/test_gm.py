@@ -176,7 +176,8 @@ def add_worktree(remote: SimpleNamespace, name: str, branch: str | None) -> Path
     return path
 
 
-@pytest.fixture
+# Autouse: the background refresh of main() writes the cache too.
+@pytest.fixture(autouse=True)
 def cache(tmp_path, monkeypatch) -> Path:
     path = tmp_path / "sub" / "projects.json"
     monkeypatch.setattr(gm, "CACHE_PATH", path)
@@ -214,6 +215,17 @@ def test_update_cache_replaces_only_its_host(cache):
     ]
     gm.update_cache("gitlab.com", [])
     assert [p["host"] for p in cached(cache)] == ["github.com", "x.org"]
+
+
+def test_update_hosts_keeps_projects(cache):
+    gm.update_hosts(["x.org", "gitlab.com", "a.org", "github.com", "gitlab.com"])
+    hosts = ["github.com", "gitlab.com", "a.org", "x.org"]
+    assert json.loads(cache.read_text()) == {"projects": [], "hosts": hosts}
+    gm.update_cache("github.com", [{"path": "o/a", "private": True, "own": True}])
+    gm.update_hosts([])
+    cache_data = json.loads(cache.read_text())
+    assert cache_data["hosts"] == []
+    assert [p["path"] for p in cache_data["projects"]] == ["o/a"]
 
 
 # Answers `<cli> api --hostname <host> <endpoint> ...` for one host; None,
@@ -283,6 +295,49 @@ def test_fetch_gitlab(cache, monkeypatch):
     assert cache.read_text() == before
 
 
+def test_create_github_repo(monkeypatch):
+    calls = []
+
+    async def run_cli(*args: str, env=None) -> str | None:
+        calls.append((args, env))
+        return "https://ghe.example.org/me/r\n"
+
+    monkeypatch.setattr(gm, "run_cli", run_cli)
+    assert asyncio.run(gm.create_github_repo("gh", "ghe.example.org", "r")) == "me/r"
+    [(args, env)] = calls
+    assert args == ("gh", "repo", "create", "r", "--private", "--add-readme")
+    assert env == {"GH_HOST": "ghe.example.org"}
+
+
+def test_create_gitlab_repo(monkeypatch):
+    calls = []
+
+    async def run_cli(*args: str, env=None) -> str | None:
+        calls.append(args)
+        return '{"path_with_namespace": "me/r", "visibility": "private"}'
+
+    monkeypatch.setattr(gm, "run_cli", run_cli)
+    path = asyncio.run(gm.create_gitlab_repo("glab", "gitlab.example.org", "r"))
+    assert path == "me/r"
+    assert calls == [
+        (
+            "glab",
+            "api",
+            "--hostname",
+            "gitlab.example.org",
+            "projects",
+            "--method",
+            "POST",
+            "--raw-field",
+            "path=r",
+            "--raw-field",
+            "visibility=private",
+            "--field",
+            "initialize_with_readme=true",
+        )
+    ]
+
+
 def test_cli_config_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("GH_CONFIG_DIR", str(tmp_path / "a"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "x"))
@@ -327,7 +382,7 @@ def test_fetch_host():
     async def unreachable(cli: str, host: str) -> int | None:
         raise AssertionError("fetched without a token")
 
-    def fetch_host(cli: str | None, script: str, fetch) -> str:
+    def fetch_host(cli: str | None, script: str, fetch) -> tuple[str, bool]:
         return asyncio.run(gm.fetch_host("h", cli, ["-c", script], fetch))
 
     async def three(cli: str, host: str) -> int | None:
@@ -336,25 +391,37 @@ def test_fetch_host():
     async def failed(cli: str, host: str) -> int | None:
         return None
 
-    assert fetch_host(None, "echo t", unreachable) == "h no CLI"
-    assert fetch_host("/bin/sh", "true", unreachable) == "h not authenticated"
-    assert fetch_host("/bin/sh", "echo t", three) == "h 3 projects"
-    assert fetch_host("/bin/sh", "echo t", failed) == "h failed"
+    assert fetch_host(None, "echo t", unreachable) == ("h no CLI", False)
+    assert fetch_host("/bin/sh", "true", unreachable) == ("h not authenticated", False)
+    assert fetch_host("/bin/sh", "echo t", three) == ("h 3 projects", True)
+    # A failed fetch, e.g. offline, doesn't mean the host has no token.
+    assert fetch_host("/bin/sh", "echo t", failed) == ("h failed", True)
 
 
-def test_fetch_projects(cli_configs, monkeypatch, posts):
+def test_fetch_projects(cache, cli_configs, monkeypatch, posts):
     assert asyncio.run(gm.fetch_projects(None, None)) == "no hosts logged in to"
     (cli_configs.gh / "hosts.yml").write_text("github.com:\n")
     (cli_configs.glab / "config.yml").write_text("hosts:\n  gitlab.com:\n")
     outcome = asyncio.run(gm.fetch_projects(None, None))
     assert outcome == "github.com no CLI, gitlab.com no CLI"
+    assert json.loads(cache.read_text())["hosts"] == []
+
+    async def none(cli: str, host: str) -> int | None:
+        return 0
+
+    monkeypatch.setattr(gm, "fetch_gitlab", none)
+    # echo prints its arguments, so the token check passes.
+    assert asyncio.run(gm.fetch_projects(None, "/bin/echo")) == (
+        "github.com no CLI, gitlab.com 0 projects"
+    )
+    assert json.loads(cache.read_text())["hosts"] == ["gitlab.com"]
 
     async def broken(cli: str, host: str) -> int | None:
         raise RuntimeError("x")
 
     monkeypatch.setattr(gm, "fetch_github", broken)
-    # echo prints its arguments, so the token check passes.
     assert asyncio.run(gm.fetch_projects("/bin/echo", None)) == "gitlab.com no CLI"
+    assert json.loads(cache.read_text())["hosts"] == []
     assert logged(posts) == ["fetch failed: RuntimeError('x')"]
 
 

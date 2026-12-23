@@ -1690,6 +1690,7 @@ SIGURG
 Silverlight
 simnalamburt
 Simula
+Singula
 Siphoner
 Sirenscale
 Siri
@@ -2342,6 +2343,7 @@ zx
 даташардов
 даташардом
 даташарды
+дашборд
 двумерны
 деавторизации
 Деавторизация

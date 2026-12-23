@@ -2,9 +2,8 @@ import json
 import subprocess
 import sys
 
-import pytest
-
 import bash
+import pytest
 
 
 def verdict(command: str) -> str:

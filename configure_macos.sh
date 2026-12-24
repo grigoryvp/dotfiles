@@ -943,6 +943,22 @@ _disable_spotlight() {
   echo "Spotlight indexing disabled"
 }
 
+# The Shortcuts daemon. Rebuilds an ML index when LaunchServices registers or
+# unregisters any app (install, update, removal, re-registration of the same
+# version): minutes of a busy CPU core and a leaked 58MB model copy. "disable"
+# only prevents the next load, so it takes full effect after a reboot.
+_disable_siriactionsd() {
+  label="com.apple.siriactionsd"
+  if ! launchctl disable "gui/$(id -u)/$label"; then
+    echo "❌ Failed to disable $label, aborting" >&2
+    exit 1
+  fi
+  killall siriactionsd 2>/dev/null || true
+  tmp=$(getconf DARWIN_USER_TEMP_DIR)
+  rm -rf "${tmp:?}/$label/SbertQuantizedEmbeddingModel_"*.mlmodelc
+  echo "siriactionsd disabled"
+}
+
 # "sudo_local" survives system updates, unlike "sudo" that includes it. An
 # existing file is edited in place to keep any other modules added there.
 _enable_sudo_touch_id() {
@@ -1832,6 +1848,7 @@ configure() {
   # Tends to hang with 100% cpu load
   target="/System/Library/LaunchAgents/com.apple.ReportCrash.plist"
   launchctl unload -w $target 2>/dev/null
+  _disable_siriactionsd
   _set_timezone
   # Wake on lid open
   sudo pmset -a lidwake 1

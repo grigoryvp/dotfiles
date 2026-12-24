@@ -356,6 +356,7 @@ controlcenter
 convolutional
 cookiecutter
 cooldown
+cooldowns
 corebrightnessd
 coredns
 Corefile

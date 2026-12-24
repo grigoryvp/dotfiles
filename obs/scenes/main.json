@@ -398,8 +398,7 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "",
-                "capture_on_demand_display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
+                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,
@@ -433,8 +432,7 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "",
-                "capture_on_demand_display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
+                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,
@@ -468,8 +466,7 @@
             "id": "screen_capture",
             "versioned_id": "screen_capture",
             "settings": {
-                "display_uuid": "",
-                "capture_on_demand_display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
+                "display_uuid": "272755EE-79B1-4302-AAAA-2E436047463B"
             },
             "mixers": 255,
             "sync": 0,

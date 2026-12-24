@@ -165,6 +165,7 @@ glow
 protobuf
 protoc-gen-go
 lexfrei/tap/mcp-tg
+couchdb
 sketch
 anki
 EOF
@@ -1403,8 +1404,8 @@ _clip_until_continue() {
   value=
 }
 
-# Secrets of the 1mcp backends (1mcp/mcp.json) and of Hammerspoon, kept out
-# of the repository. Each is appended only when missing.
+# Secrets of the 1mcp backends (1mcp/mcp.json), Hammerspoon and CouchDB, kept
+# out of the repository. Each is appended only when missing.
 _write_env_secrets() {
   touch ~/.env
   chmod 600 ~/.env
@@ -1434,6 +1435,109 @@ _write_env_secrets() {
   if ! grep -q '^export ANKIMCP_API_KEY=' ~/.env; then
     printf 'export ANKIMCP_API_KEY=%s\n' "$(openssl rand -hex 32)" >> ~/.env
   fi
+  # Same on all laptops: they replicate with each other
+  if ! grep -q '^export COUCHDB_PASSWORD=' ~/.env; then
+    _kdbx_unlock
+    pass=$(_kdbx_show couchdb --attributes password)
+    # Goes unquoted into ~/.env, the CouchDB config and replication URLs
+    case "$pass" in
+      ""|*[!A-Za-z0-9._-]*)
+        echo "❌ The password in the couchdb entry is empty or has characters" \
+          "other than A-Z a-z 0-9 . _ -, aborting" >&2
+        exit 1
+        ;;
+    esac
+    printf 'export COUCHDB_PASSWORD=%s\n' "$pass" >> ~/.env
+    pass=
+  fi
+}
+
+# Only listens on localhost, Tailscale itself forwards the tailnet port: the
+# tailnet address does not exist until Tailscale starts after login.
+_configure_couchdb() {
+  # Not the config from brew, which is replaced on upgrade. CouchDB writes
+  # the password hash and the server uuid back into this one.
+  ini="$HOME/.config/couchdb/local.ini"
+  pass=$(sed -n 's/^export COUCHDB_PASSWORD=//p' ~/.env)
+  if ! [ -e "$ini" ]; then
+    mkdir -p "${ini%/*}"
+    (umask 077 && cat > "$ini") <<EOF
+[couchdb]
+single_node = true
+
+[chttpd]
+bind_address = 127.0.0.1
+
+[log]
+level = warning
+
+[admins]
+admin = $pass
+EOF
+  fi
+  # Not "brew services": its plist can't set the config and epmd address
+  label="local.couchdb"
+  plist="$HOME/Library/LaunchAgents/$label.plist"
+  opt="/opt/homebrew/opt/couchdb"
+  log="$HOME/Library/Logs/couchdb.log"
+  mkdir -p "$HOME/Library/LaunchAgents"
+  # Without the address epmd of Erlang listens on all interfaces
+  cat > "$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array><string>$opt/bin/couchdb</string></array>
+  <key>EnvironmentVariables</key><dict>
+    <key>COUCHDB_INI_FILES</key><string>$opt/etc/default.ini $ini</string>
+    <key>ERL_EPMD_ADDRESS</key><string>127.0.0.1</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$log</string>
+  <key>StandardErrorPath</key><string>$log</string>
+</dict></plist>
+EOF
+  # Bootout returns before the agent is gone, and bootstrap fails until it is
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+  i=0
+  until launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null; do
+    if [ $i -ge 100 ]; then
+      echo "❌ Failed to load '$plist', aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+  i=0
+  # The password goes via stdin to stay out of the process list
+  until printf 'user = "admin:%s"\n' "$pass" \
+    | curl -sf -m 2 -K - http://127.0.0.1:5984/_all_dbs >/dev/null
+  do
+    if [ $i -ge 150 ]; then
+      echo "❌ CouchDB did not start or rejects the password from ~/.env," \
+        "see $log, aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+  pass=
+  # The cask does not add the cli to PATH
+  ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+  until TAILSCALE_BE_CLI=1 "$ts" status >/dev/null 2>&1; do
+    open -a Tailscale
+    _press_space "Log in to Tailscale, then press space"
+  done
+  # Kept by Tailscale across restarts
+  if ! TAILSCALE_BE_CLI=1 "$ts" serve --bg \
+    --tcp 5984 tcp://127.0.0.1:5984
+  then
+    echo "❌ Failed to serve CouchDB via Tailscale, aborting" >&2
+    exit 1
+  fi
+  echo "CouchDB configured"
 }
 
 # 1mcp runs mcp-tg over stdio. The HTTP daemon of the brew formula would use
@@ -1946,6 +2050,7 @@ configure() {
   _configure_obs
 
   _write_env_secrets
+  _configure_couchdb
   _configure_mcp_tg
   _configure_sketch
   _configure_anki

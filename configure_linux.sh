@@ -612,6 +612,87 @@ _install_docker() {
   echo "Docker installed"
 }
 
+# Same on all laptops: they replicate with each other
+_write_couchdb_password() {
+  touch ~/.env
+  chmod 600 ~/.env
+  if grep -q '^export COUCHDB_PASSWORD=' ~/.env; then
+    return 0
+  fi
+  if command -v keepassxc-cli >/dev/null; then
+    db=~/dotfiles/auth/passwords.kdbx
+    until pass=$(keepassxc-cli show --show-protected \
+      --attributes password "$db" couchdb); do :; done
+  else
+    # No KeePassXC with --server
+    printf 'Password from the couchdb entry of KeePassXC: '
+    stty -echo
+    read -r pass
+    stty echo
+    echo
+  fi
+  # Goes unquoted into ~/.env, the CouchDB config and replication URLs
+  case "$pass" in
+    ""|*[!A-Za-z0-9._-]*)
+      echo "❌ The couchdb password is empty or has characters other than" \
+        "A-Z a-z 0-9 . _ -, aborting" >&2
+      exit 1
+      ;;
+  esac
+  printf 'export COUCHDB_PASSWORD=%s\n' "$pass" >> ~/.env
+  pass=
+}
+
+COUCHDB_IMAGE=couchdb:3.5.4
+
+# In Docker: Fedora has no package, upstream builds only for RHEL. The port is
+# published on localhost only, Tailscale itself forwards the tailnet port.
+_install_couchdb() {
+  _write_couchdb_password
+  pass=$(sed -n 's/^export COUCHDB_PASSWORD=//p' ~/.env)
+  image=$(sudo docker inspect -f '{{.Config.Image}}' couchdb 2>/dev/null)
+  if [ "$image" != "$COUCHDB_IMAGE" ]; then
+    sudo docker rm -f couchdb >/dev/null 2>&1
+    # The config volume keeps the password hash and the server uuid
+    if ! printf 'COUCHDB_USER=admin\nCOUCHDB_PASSWORD=%s\n' "$pass" \
+      | sudo docker run -d --name couchdb --restart always \
+        --env-file /dev/stdin \
+        -p 127.0.0.1:5984:5984 \
+        -v couchdb-data:/opt/couchdb/data \
+        -v couchdb-config:/opt/couchdb/etc/local.d \
+        "$COUCHDB_IMAGE" >/dev/null
+    then
+      echo "❌ Failed to start CouchDB, aborting" >&2
+      exit 1
+    fi
+  fi
+  # The image does not create the system databases. 412: already exists.
+  for db in _users _replicator; do
+    i=0
+    while :; do
+      # The password goes via stdin to stay out of the process list
+      code=$(printf 'user = "admin:%s"\n' "$pass" \
+        | curl -s -m 5 -o /dev/null -w '%{http_code}' -K - \
+          -X PUT "http://127.0.0.1:5984/$db")
+      case "$code" in 201|202|412) break ;; esac
+      if [ $i -ge 150 ]; then
+        echo "❌ CouchDB did not start or rejects the password from ~/.env," \
+          "see 'sudo docker logs couchdb', aborting" >&2
+        exit 1
+      fi
+      sleep 0.2
+      i=$((i+1))
+    done
+  done
+  pass=
+  # Kept by Tailscale across restarts
+  if ! sudo tailscale serve --bg --tcp 5984 tcp://127.0.0.1:5984; then
+    echo "❌ Failed to serve CouchDB via Tailscale, aborting" >&2
+    exit 1
+  fi
+  echo "CouchDB installed"
+}
+
 K3S_VERSION=v1.37.2+k3s1
 
 # The node lives on the tailnet: the Wi-Fi address changes with every
@@ -895,6 +976,8 @@ configure() {
     _install_flameshot
     _configure_flameshot
   fi
+  # After KeePassXC, which has the password
+  _install_couchdb
   _install_yq
   _install_claude_code
   _configure_claude

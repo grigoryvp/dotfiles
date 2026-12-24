@@ -103,7 +103,7 @@
       "mcp__1mcp__telegram_1mcp_tg_users_block"
     ]
   },
-  "model": "opus",
+  "model": "claude-opus-5-6",
   "hooks": {
     "PermissionRequest": [
       {
@@ -152,11 +152,11 @@
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
   "preferredNotifChannel": "iterm2_with_bell",
+  "switchModelsOnFlag": true,
   "wheelScrollAccelerationEnabled": false,
   "terminalProgressBarEnabled": false,
   "voiceEnabled": true,
   "messageIdleNotifThresholdMs": 5000,
   "diffSidebarOpen": false,
-  "showStatusInTerminalTab": false,
-  "switchModelsOnFlag": true
+  "showStatusInTerminalTab": false
 }

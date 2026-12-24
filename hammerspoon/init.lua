@@ -8,6 +8,9 @@ require "hs.ipc"
 -- Doesn't seem to work
 hs.window.animationDuration = 0
 
+-- The symbol picker toggles its hotkeys on every use, each logged at "info"
+hs.hotkey.setLogLevel("warning")
+
 function onReadlinkExit(exitCode, stdOut, _)
   local loadSec = os.time()
   if exitCode ~= 0 or not stdOut then

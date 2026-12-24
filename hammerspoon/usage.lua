@@ -664,9 +664,6 @@ function usage:_poll(provider)
     else
       state.backoff = nil
     end
-    if err then
-      print("usage: " .. provider.name .. ": " .. err)
-    end
     self:_schedule(provider, delay)
     self:_render()
   end)

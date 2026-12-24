@@ -91,6 +91,6 @@ that is missing or of another type means no value.
 
 The usage endpoint of Claude answers 429 when polled often. On 429 the
 next poll waits `Retry-After`, at least twice the previous delay, up to an
-hour. Other errors are retried at the normal interval and shown in the menu
-and the Hammerspoon console. Waking up or unlocking the screen polls all
-providers, at most once a minute.
+hour. Other errors are retried at the normal interval and shown only in the
+menu: the console would repeat them on each poll. Waking up or unlocking the
+screen polls all providers, at most once a minute.

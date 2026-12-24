@@ -43,6 +43,12 @@ according to `specs/observability.spec.md` in
 `hammerspoon/observability.html`; iTerm scripts write to it through
 `iterm/Scripts/AutoLaunch/workflow.py`.
 
+## CouchDB Sync
+
+Pulls the CouchDB databases of all online tailnet devices of the same user.
+Implemented according to `specs/couchdb-sync.spec.md` in `couchdb-sync.sh`,
+installed by `configure_macos.sh` and `configure_linux.sh`.
+
 ## Hammerspoon
 
 Descriptions of its features are in `hammerspoon/AGENTS.md`.

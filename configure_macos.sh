@@ -1540,6 +1540,51 @@ EOF
   echo "CouchDB configured"
 }
 
+_configure_couchdb_sync() {
+  label="local.couchdb-sync"
+  plist="$HOME/Library/LaunchAgents/$label.plist"
+  log="$HOME/Library/Logs/couchdb-sync.log"
+  # A network change is when peers come and go
+  cat > "$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/sh</string><string>$HOME/dotfiles/couchdb-sync.sh</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>60</integer>
+  <key>LaunchEvents</key><dict>
+    <key>com.apple.notifyd.matching</key><dict>
+      <key>network_change</key><dict>
+        <key>Notification</key>
+        <string>com.apple.system.config.network_change</string>
+      </dict>
+    </dict>
+  </dict>
+  <key>StandardOutPath</key><string>$log</string>
+  <key>StandardErrorPath</key><string>$log</string>
+</dict></plist>
+EOF
+  # Bootout returns before the agent is gone, and bootstrap fails until it is
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+  i=0
+  until launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null; do
+    if [ $i -ge 100 ]; then
+      echo "❌ Failed to load '$plist', aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+  echo "CouchDB sync configured"
+}
+
 # 1mcp runs mcp-tg over stdio. The HTTP daemon of the brew formula would use
 # the same session at the same time, and Telegram revokes a session key seen
 # from two places.
@@ -2051,6 +2096,7 @@ configure() {
 
   _write_env_secrets
   _configure_couchdb
+  _configure_couchdb_sync
   _configure_mcp_tg
   _configure_sketch
   _configure_anki

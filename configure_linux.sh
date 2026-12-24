@@ -693,6 +693,38 @@ _install_couchdb() {
   echo "CouchDB installed"
 }
 
+_configure_couchdb_sync() {
+  dir="$HOME/.config/systemd/user"
+  mkdir -p "$dir"
+  cat > "$dir/couchdb-sync.service" <<EOF
+[Unit]
+Description=Pull CouchDB databases from tailnet peers
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh $HOME/dotfiles/couchdb-sync.sh
+EOF
+  cat > "$dir/couchdb-sync.timer" <<EOF
+[Unit]
+Description=Pull CouchDB databases from tailnet peers every minute
+
+[Timer]
+OnActiveSec=30
+OnUnitActiveSec=60
+
+[Install]
+WantedBy=timers.target
+EOF
+  # User timers of a server without a login session run only with linger
+  sudo loginctl enable-linger "$USER"
+  systemctl --user daemon-reload
+  if ! systemctl --user enable --now couchdb-sync.timer; then
+    echo "❌ Failed to start the CouchDB sync timer, aborting" >&2
+    exit 1
+  fi
+  echo "CouchDB sync configured"
+}
+
 K3S_VERSION=v1.37.2+k3s1
 
 # The node lives on the tailnet: the Wi-Fi address changes with every
@@ -979,6 +1011,8 @@ configure() {
   # After KeePassXC, which has the password
   _install_couchdb
   _install_yq
+  # Runs yq
+  _configure_couchdb_sync
   _install_claude_code
   _configure_claude
   _install_mise

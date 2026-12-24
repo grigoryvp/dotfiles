@@ -1,9 +1,12 @@
 -- Usage of the AI subscriptions in the menu bar: a logo and two bars for
--- each, the 5-hour window on the left and the weekly one on the right. See
--- specs/usage.spec.md.
+-- each one with an installed client, the 5-hour window on the left and the
+-- weekly one on the right. See specs/usage.spec.md.
 usage = {
   _item = nil,
   _canvas = nil,
+  _hidden = false,
+  -- Providers with an installed client, in the order of display
+  _installed = {},
   -- Logo images by provider name
   _logos = {},
   -- The last fetch of each provider by name: {result, fetchedAt, err,
@@ -39,6 +42,13 @@ local grayColor = {hex = "#808080"}
 -- FOREGROUND of iterm/Scripts/AutoLaunch/settings.py
 local busyColor = {hex = "#E6AC73"}
 local claudeSessionsDir = os.getenv("HOME") .. "/.claude/sessions"
+-- Hammerspoon is not started from a shell and has no PATH of it. No mise
+-- shims: they stay after the tool is uninstalled.
+local binDirs = {
+  "/opt/homebrew/bin/",
+  "/usr/local/bin/",
+  os.getenv("HOME") .. "/.local/bin/",
+}
 
 local function decode(text)
   if type(text) ~= "string" or text == "" then return nil end
@@ -288,9 +298,10 @@ local function fetchCodex(done)
 end
 
 
-local function agyPath()
-  for _, path in ipairs({"/opt/homebrew/bin/agy", "/usr/local/bin/agy"}) do
-    if hs.fs.attributes(path, "mode") then return path end
+-- nil if the client is not installed
+local function clientPath(command)
+  for _, dir in ipairs(binDirs) do
+    if hs.fs.attributes(dir .. command, "mode") then return dir .. command end
   end
   return nil
 end
@@ -336,7 +347,7 @@ end
 -- The print mode of the CLI answers /usage without an agent turn and exits:
 -- unlike the IDE language server, nothing is left running
 local function fetchAntigravity(done)
-  local path = agyPath()
+  local path = clientPath("agy")
   if not path then return done(nil, "agy not found") end
   local args = {"-p", "/usage", "--output-format", "json", "--log-file",
     "/dev/null"}
@@ -354,6 +365,7 @@ local providers = {
   {
     name = "claude",
     title = "Claude",
+    command = "claude",
     logo = {file = "usage-claude.svg", w = 18, h = 12},
     interval = 10 * 60,
     url = "https://claude.ai/settings/usage",
@@ -362,6 +374,7 @@ local providers = {
   {
     name = "codex",
     title = "Codex",
+    command = "codex",
     logo = {file = "usage-openai.svg", w = 16, h = 16},
     interval = 5 * 60,
     url = "https://chatgpt.com/codex/settings/usage",
@@ -370,6 +383,7 @@ local providers = {
   {
     name = "antigravity",
     title = "Antigravity",
+    command = "agy",
     logo = {file = "usage-gemini.svg", w = 16, h = 16},
     interval = 15 * 60,
     fetch = fetchAntigravity,
@@ -430,7 +444,7 @@ function usage:_elements(now)
   local elements = {}
   local iconElements = {}
   local x = 0
-  for i, provider in ipairs(providers) do
+  for i, provider in ipairs(self._installed) do
     if i > 1 then x = x + gap end
     local bars, stale = self:_bars(provider, now)
     local logo = provider.logo
@@ -506,7 +520,8 @@ end
 function usage:_render()
   local now = os.time()
   local parts = {}
-  for _, provider in ipairs(providers) do
+  for _, provider in ipairs(self._installed) do
+    table.insert(parts, provider.name)
     local bars, stale = self:_bars(provider, now)
     for i = 1, 2 do
       local bar = bars[i]
@@ -518,6 +533,20 @@ function usage:_render()
   local key = table.concat(parts, " ")
   if key == self._renderKey then return end
   self._renderKey = key
+  if #self._installed == 0 then
+    self._item:removeFromMenuBar()
+    self._canvas:hide()
+    self._hidden = true
+    self._width = nil
+    return
+  end
+  if self._hidden then
+    -- The item is created anew with a default name, see GraphItem.new() of
+    -- menuitem.lua
+    self._item:returnToMenuBar()
+    self._item:autosaveName("usage")
+    self._hidden = false
+  end
   local elements, iconElements, width = self:_elements(now)
   self._canvas:replaceElements(elements)
   -- The icon starts with the drawing and is narrower by the item padding,
@@ -585,7 +614,7 @@ end
 function usage:_menu()
   local now = os.time()
   local menu = {}
-  for _, provider in ipairs(providers) do
+  for _, provider in ipairs(self._installed) do
     local state = self._states[provider.name] or {}
     local result = state.result or {}
     table.insert(menu, {
@@ -635,7 +664,8 @@ function usage:_schedule(provider, delay)
   end
   self._states[provider.name].nextAt = os.time() + delay
   self._timers[provider.name] = hs.timer.doAfter(delay, function()
-    self:_poll(provider)
+    self._timers[provider.name] = nil
+    if clientPath(provider.command) then self:_poll(provider) end
   end)
 end
 
@@ -670,14 +700,28 @@ function usage:_poll(provider)
 end
 
 
+-- A client may be installed or removed while Hammerspoon runs
+function usage:_updateInstalled()
+  self._installed = {}
+  for _, provider in ipairs(providers) do
+    if clientPath(provider.command) then
+      table.insert(self._installed, provider)
+    end
+  end
+  for _, provider in ipairs(self._installed) do
+    -- The timer outlives a short absence during an upgrade, so an upgrade
+    -- doesn't reset the backoff
+    if not self._timers[provider.name] then self:_poll(provider) end
+  end
+  self:_render()
+end
+
+
 function usage:refresh()
   self._lastRefresh = os.time()
-  for _, provider in ipairs(providers) do
-    if self._timers[provider.name] then
-      self._timers[provider.name]:stop()
-    end
-    self:_poll(provider)
-  end
+  for _, timer in pairs(self._timers) do timer:stop() end
+  self._timers = {}
+  self:_updateInstalled()
 end
 
 
@@ -715,8 +759,8 @@ function usage:start(srcDir)
   self._canvas:level(hs.canvas.windowLevels.mainMenu + 1)
   self._canvas:behavior({"canJoinAllSpaces", "stationary"})
   self._item:setMenu(function() return self:_menu() end)
-  self:_render()
   self._renderTimer = hs.timer.doEvery(60, function()
+    self:_updateInstalled()
     self:_checkClaudeBusy()
   end)
   -- The real path, since ~/.claude is a symlink to the dotfiles
@@ -735,6 +779,6 @@ function usage:start(srcDir)
     end
   end)
   self._wakeWatcher:start()
-  self:_checkClaudeBusy()
   self:refresh()
+  self:_checkClaudeBusy()
 end

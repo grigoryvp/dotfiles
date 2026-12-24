@@ -575,7 +575,7 @@ assert(select(2, commands.retract({id = "x"})) == 200)
 -- may extend the hs mock above, but restore anything they replace.
 for _, name in ipairs({
   "gm", "observability", "main", "heartbeat", "telegram", "menu", "helpers",
-  "menuitem", "netstat", "elgato", "init", "notch",
+  "menuitem", "netstat", "elgato", "init", "notch", "usage",
 }) do
   dofile(testSrcDir .. "tests/" .. name .. ".lua")
 end

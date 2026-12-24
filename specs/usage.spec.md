@@ -3,7 +3,7 @@
 The usage of the AI subscriptions in the menu bar: Claude, Codex and
 Antigravity, each as a logo and two bars, the 5-hour window on the
 left and the weekly one on the right. A click shows the percentages and
-reset times.
+reset times. Only those with an installed client are shown and polled.
 
 Why: the limits are hit in the middle of work, and each tool shows its
 usage only on request. Moving the ping graphs to the notch
@@ -23,6 +23,11 @@ Status: done.
   Simple Icons.
 
 ## Providers
+
+A provider is shown if its CLI (`claude`, `codex`, `agy`) is in the bin dir
+of Homebrew or in `~/.local/bin`, checked every minute. Config dirs like
+`~/.codex` and mise shims don't count: they exist without the client.
+Without any client the item is hidden.
 
 Each provider gives the percent and reset time of both windows, or an
 error. All calls are async (`hs.http.asyncGet`, `hs.task`); commands are

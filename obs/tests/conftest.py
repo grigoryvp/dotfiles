@@ -98,7 +98,9 @@ def make_collection(repo: Path) -> Json:
             filters=[gain],
         ),
         "sources": [
-            make_source("Logo", "image_source", {"file": "/pictures/logo.png"}),
+            make_source(
+                "Logo", "image_source", {"file": "/local/logo.png", "unload": True}
+            ),
             make_scene(
                 "Front",
                 [make_item("Logo", 3), make_item("Camera", 5, visible=False)],

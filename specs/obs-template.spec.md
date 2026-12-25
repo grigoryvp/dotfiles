@@ -19,6 +19,7 @@ if OBS has no `main` collection, later updates are up to the user.
 
 - The selected camera, display and window. The camera mode too: modes differ
   between cameras.
+- The file of an image source: pictures from `~/Pictures` are not in git.
 - Microphones and audio outputs except their filters: level and mute depend on
   the device. Mute and level of other sources are in the template: screen
   captures are muted on purpose to record system audio once.
@@ -33,7 +34,7 @@ Lua scripts are not in the template, but `obs load` registers every
 have to be added by hand on each laptop.
 
 Paths in the template are absolute: the repo has to be in the same place on
-all laptops, and images from `~/Pictures` are not in git.
+all laptops.
 
 ## Design
 
@@ -56,4 +57,5 @@ all laptops, and images from `~/Pictures` are not in git.
   lower than the ids of the items, or OBS would repeat them.
 - **`prev_ver`**, the OBS version that OBS uses to migrate old settings, is
   stored once instead of in each source, and a new version alone is not a
-  change.
+  change. `obs save` never lowers it, or laptops with different versions of
+  OBS would change it back and forth.

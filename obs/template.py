@@ -66,6 +66,8 @@ DEVICE_SETTINGS = {
     "macos-avcapture": CAMERA_SETTINGS,
     "screen_capture": {"display_uuid", PARKED_DISPLAY_KEY, "window"},
 }
+# Pictures are not in git, so each computer has its own
+LOCAL_SETTINGS = {**DEVICE_SETTINGS, "image_source": {"file"}}
 # The level of a microphone depends on the microphone
 AUDIO_DEVICE_PREFIX = "coreaudio_"
 AUDIO_DEVICE_SHARED_KEYS = {"name", "uuid", "id", "versioned_id", "filters"}
@@ -111,7 +113,7 @@ def is_shared(source: Json, key: str) -> bool:
 
 
 def is_shared_setting(source: Json, key: str) -> bool:
-    return key != "id_counter" and key not in DEVICE_SETTINGS.get(source["id"], ())
+    return key != "id_counter" and key not in LOCAL_SETTINGS.get(source["id"], ())
 
 
 def unpark(collection: Json) -> Json:
@@ -373,6 +375,8 @@ def save(force: bool) -> None:
         raise Failure('OBS has no "main" scene collection, create it with "obs load"')
     template = extract(live)
     old = read_json(TEMPLATE) if TEMPLATE.exists() else {}
+    # Laptops with different OBS versions would otherwise flip it on each save
+    template["prev_ver"] = max(template["prev_ver"], old.get("prev_ver", 0))
     if old and is_same(old, template):
         write_json(LAST_SYNC, old)
         print("No changes to save")

@@ -46,7 +46,7 @@ def test_template_has_scenes_sources_and_filters(cli: Cli, synced: Json) -> None
     assert [item["name"] for item in front] == ["Logo", "System Audio", "Camera"]
     assert front[0] == find(synced, "Front")["settings"]["items"][0]
     assert template["scene_order"] == [{"name": "Front"}, {"name": "Screen"}]
-    assert find(template, "Logo")["settings"] == {"file": "/pictures/logo.png"}
+    assert find(template, "Logo")["settings"] == {"unload": True}
     assert find(template, "Camera")["settings"] == {"enable_audio": False}
     assert find(template, "Desktop")["muted"] is True
     assert find(template, "Glitch")["enabled"] is False
@@ -73,6 +73,7 @@ def select_devices(collection: Json) -> None:
         display_uuid="other", capture_on_demand_display_uuid=""
     )
     find(collection, "Mic")["settings"]["device_id"] = "other"
+    find(collection, "Logo")["settings"]["file"] = "/other/logo.png"
 
 
 def use_obs(collection: Json) -> None:
@@ -114,6 +115,15 @@ def test_save_lists_changes(obs: FakeObs, cli: Cli, synced: Json) -> None:
     assert not is_logo_visible(cli.read_template())
 
 
+def test_save_keeps_newer_version(obs: FakeObs, cli: Cli, synced: Json) -> None:
+    for source in synced["sources"]:
+        source["prev_ver"] -= 1
+    hide_logo(synced)
+    obs.write(synced)
+    cli.run("save")
+    assert cli.read_template()["prev_ver"] == VERSION
+
+
 def test_save_without_collection(obs: FakeObs, cli: Cli) -> None:
     assert not obs.live.exists()
     assert "obs load" in cli.fail("save")
@@ -148,6 +158,7 @@ def test_load_on_another_computer(obs: FakeObs, cli: Cli, synced: Json) -> None:
     assert [item["name"] for item in camera["filters"]] == ["Chroma Key", "Glitch"]
     assert camera["hotkeys"] == find(other, "Camera")["hotkeys"]
     assert find(loaded, "Desktop")["settings"] == find(other, "Desktop")["settings"]
+    assert find(loaded, "Logo")["settings"] == find(other, "Logo")["settings"]
     mic = find(loaded, "Mic")
     assert mic["settings"] == {"device_id": "remote mic"}
     assert mic["volume"] == 0.75

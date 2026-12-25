@@ -271,9 +271,7 @@
       "push-to-mute-delay": 0,
       "push-to-talk": false,
       "push-to-talk-delay": 0,
-      "settings": {
-        "file": "/Users/user/Pictures/wallet_packground_16_9.png"
-      },
+      "settings": {},
       "sync": 0,
       "uuid": "ff64bde2-b59a-4498-993f-bda27cf35db9",
       "versioned_id": "image_source",
@@ -296,9 +294,7 @@
       "push-to-mute-delay": 0,
       "push-to-talk": false,
       "push-to-talk-delay": 0,
-      "settings": {
-        "file": "/Users/user/Pictures/wallet_background_bd.png"
-      },
+      "settings": {},
       "sync": 0,
       "uuid": "945afb26-c2f2-4588-8177-331e36bf4fa0",
       "versioned_id": "image_source",
@@ -1647,9 +1643,7 @@
       "push-to-mute-delay": 0,
       "push-to-talk": false,
       "push-to-talk-delay": 0,
-      "settings": {
-        "file": "/Users/user/Pictures/talks/dark_background.jpg"
-      },
+      "settings": {},
       "sync": 0,
       "uuid": "8186d6fb-2bda-4a22-a28b-531bd75c1714",
       "versioned_id": "image_source",

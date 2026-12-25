@@ -22,6 +22,49 @@ _press_space() {
   _wait_key " "
 }
 
+# Usage: _merge_dir src dst
+# Moves entries missing in dst, leaves conflicting ones in src
+_merge_dir() {
+  for entry in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    target="$2/${entry##*/}"
+    if ! [ -e "$target" ] && ! [ -L "$target" ]; then
+      mv "$entry" "$target" || return 1
+    elif [ -d "$entry" ] && ! [ -L "$entry" ] \
+      && [ -d "$target" ] && ! [ -L "$target" ]; then
+      _merge_dir "$entry" "$target" || return 1
+    fi
+  done
+  # Fails if conflicting entries are left
+  rmdir "$1" 2>/dev/null || true
+}
+
+# Usage: _link_dir src link
+# Symlinks link to src, keeping data of a real dir found in place of the link:
+# it is merged into src, entries that src already has stay in a backup.
+_link_dir() {
+  if [ -d "$2" ] && ! [ -L "$2" ]; then
+    backup="$2.backup-$(date +%Y%m%d%H%M%S)"
+    if ! mv "$2" "$backup"; then
+      echo "❌ Failed to back up '$2', aborting" >&2
+      exit 1
+    fi
+    if ! _merge_dir "$backup" "$1"; then
+      echo "❌ Failed to move '$backup' to '$1', aborting" >&2
+      exit 1
+    fi
+    if [ -e "$backup" ]; then
+      echo "⚠️ '$1' already has some files of '$2', kept in '$backup'" >&2
+    fi
+  fi
+  # 'ln -fs' over a symlink to a dir would create the link inside that dir.
+  rm -f "$2"
+  if ! ln -s "$1" "$2"; then
+    echo "❌ Failed to link '$2', aborting" >&2
+    exit 1
+  fi
+}
+
 # Wox runs under a crash supervisor that relaunches a child killed by signal
 _wox_quit() {
   if ! pgrep -x wox >/dev/null; then
@@ -524,14 +567,7 @@ _configure_obs() {
   _obs_quit
   dir="$HOME/Library/Application Support/obs-studio/basic"
   mkdir -p "$dir"
-  if [ -d "$dir/scenes" ] && ! [ -L "$dir/scenes" ]; then
-    # Keep other local collections; the repo "main.json" wins
-    cp -R -n "$dir/scenes/." ~/dotfiles/obs/scenes/
-    rm -rf "$dir/scenes"
-  fi
-  # 'ln -fs' over a symlink to a dir would create the link inside that dir.
-  rm -f "$dir/scenes"
-  ln -s ~/dotfiles/obs/scenes "$dir/scenes"
+  _link_dir ~/dotfiles/obs/scenes "$dir/scenes"
   # With "Scale to Window" OBS saves "scaling_level" derived from the window
   # size, which differs per machine, and ignores it on load.
   git -C ~/dotfiles config filter.obs-scaling.clean \
@@ -658,6 +694,16 @@ _install_xcode_tools() {
   fi
   xcode-select --install
   _press_space "Wait for the xcode-select GUI installer and press space"
+}
+
+# Via HTTPS: the SSH key may be not uploaded to GitHub yet
+_clone_dotfiles() {
+  if [ -e ~/dotfiles ]; then
+    echo "Dotfiles already cloned"
+  elif ! git clone https://github.com/grigoryvp/dotfiles.git ~/dotfiles; then
+    echo "❌ Failed to clone dotfiles, aborting" >&2
+    exit 1
+  fi
 }
 
 _dock_tile() {
@@ -1031,9 +1077,12 @@ _configure_screen_sharing() {
   guard="/usr/local/libexec/screensharing-guard.sh"
   plist="/Library/LaunchDaemons/$label.plist"
   # Root runs it, so a copy outside the user-writable dotfiles
-  sudo install -d -o root -g wheel -m 755 /usr/local/libexec
-  sudo install -o root -g wheel -m 755 \
-    ~/dotfiles/screensharing-guard.sh "$guard"
+  if ! sudo install -d -o root -g wheel -m 755 /usr/local/libexec \
+    || ! sudo install -o root -g wheel -m 755 \
+      ~/dotfiles/screensharing-guard.sh "$guard"; then
+    echo "❌ Failed to install '$guard', aborting" >&2
+    exit 1
+  fi
   sudo tee "$plist" >/dev/null <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
@@ -1829,7 +1878,8 @@ configure() {
   _add_github_host_keys
   _install_rosetta
   _install_xcode_tools
-  # Needs git from the command-line tools
+  # Need git from the command-line tools
+  _clone_dotfiles
   _configure_github_ssh
   if [ -e /opt/homebrew/bin/brew ]; then
     echo "Homebrew already installed"
@@ -1944,12 +1994,9 @@ configure() {
   # For agents
   uv tool install ruff
 
-  if [ -e ~/dotfiles ] && [ -e ~/.ssh/.uploaded_to_github ]; then
-    echo "Dotfiles already cloned"
+  if [ -e ~/.ssh/.uploaded_to_github ]; then
+    echo "SSH key already uploaded to GitHub"
   else
-    if ! [ -e ~/dotfiles ]; then
-      git clone https://github.com/grigoryvp/dotfiles.git ~/dotfiles
-    fi
     _kdbx_unlock
     echo "Sign in to GitHub via Chrome as $(_kdbx_show github \
       --attributes username)"
@@ -1989,19 +2036,18 @@ configure() {
   ln -fs ~/dotfiles/hammerspoon/init.lua ~/.hammerspoon/init.lua
 
   # Use Claude as source-of-truth
-  if [ -e ~/.claude ]; then
-    rm -rf ~/.claude
-  fi
-  ln -fs ~/dotfiles/.claude ~/.claude
+  _link_dir ~/dotfiles/.claude ~/.claude
   # Per-PC settings, git-ignored and passed via the "claude" alias
   if ! [ -e ~/.claude/settings.local.json ]; then
     printf '{\n  "model": "opus",\n  "effortLevel": "medium"\n}\n' \
       > ~/.claude/settings.local.json
   fi
-  if [ -e ~/.codex ]; then
-    rm -rf ~/.codex
-  fi
-  ln -fs ~/dotfiles/.codex ~/.codex
+  # Before merging ~/.codex, so that its own prompts and AGENTS.md conflict with
+  # the links and go to the backup
+  rm -f ~/dotfiles/.codex/prompts
+  ln -fs ~/dotfiles/.claude/commands ~/dotfiles/.codex/prompts
+  ln -fs ~/dotfiles/.claude/CLAUDE.md ~/dotfiles/.codex/AGENTS.md
+  _link_dir ~/dotfiles/.codex ~/.codex
   # Codex refuses to run tools with a symlinked home as a writable root unless
   # opted out by a top-level key in "$CODEX_HOME/config.toml"
   cfg=~/.codex/config.toml
@@ -2011,19 +2057,13 @@ configure() {
   fi
   sudo mkdir -p /etc/codex
   sudo ln -fs ~/dotfiles/.codex/user-config.toml /etc/codex/config.toml
-  rm -f ~/.codex/prompts
   # Codex keeps its system skills in ~/.codex/skills and reads user ones from
   # ~/.agents/skills, filled by Skill Manager (specs/sm.spec.md).
   if [ -L ~/.codex/skills ]; then
     rm ~/.codex/skills
   fi
   mkdir -p ~/.agents/skills
-  ln -fs ~/dotfiles/.claude/commands ~/.codex/prompts
-  ln -fs ~/dotfiles/.claude/CLAUDE.md ~/.codex/AGENTS.md
-  if [ -e ~/.gemini ]; then
-    rm -rf ~/.gemini
-  fi
-  ln -fs ~/dotfiles/.gemini ~/.gemini
+  _link_dir ~/dotfiles/.gemini ~/.gemini
 
   ln -fs ~/dotfiles/.screenrc ~/.screenrc
   ln -fs ~/dotfiles/.gitattributes ~/.gitattributes
@@ -2091,14 +2131,7 @@ configure() {
   # in-memory state back on exit, so it must not run during the swap.
   _wox_quit
   mkdir -p ~/.wox
-  if [ -d ~/.wox/wox-user ] && ! [ -L ~/.wox/wox-user ]; then
-    # Keep notes, clipboard history and other local data.
-    cp -R ~/.wox/wox-user/. ~/dotfiles/wox/
-    rm -rf ~/.wox/wox-user
-  fi
-  # 'ln -fs' over a symlink to a dir would create the link inside that dir.
-  rm -f ~/.wox/wox-user
-  ln -s ~/dotfiles/wox ~/.wox/wox-user
+  _link_dir ~/dotfiles/wox ~/.wox/wox-user
 
   _configure_wox
   # The launch agent Wox writes for its own autostart names the .app bundle as

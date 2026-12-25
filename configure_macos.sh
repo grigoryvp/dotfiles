@@ -568,10 +568,9 @@ _configure_obs() {
   dir="$HOME/Library/Application Support/obs-studio/basic"
   mkdir -p "$dir"
   _link_dir ~/dotfiles/obs/scenes "$dir/scenes"
-  # With "Scale to Window" OBS saves "scaling_level" derived from the window
-  # size, which differs per machine, and ignores it on load.
+  # Git runs filters from the root of the working tree
   git -C ~/dotfiles config filter.obs-scaling.clean \
-    "sed -E 's/(\"scaling_level\": )-?[0-9]+/\\10/'"
+    "sed -E -f obs/clean-scenes.sed"
   git -C ~/dotfiles config filter.obs-scaling.smudge cat
   _obs_ini_set Basic SceneCollection main
   _obs_ini_set Basic SceneCollectionFile main

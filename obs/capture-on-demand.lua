@@ -64,7 +64,9 @@ local function unpark_screen(source)
   local settings = obs.obs_source_get_settings(source)
   local parked = obs.obs_data_get_string(settings, PARKED_DISPLAY_KEY)
   if parked ~= "" then
-    obs.obs_data_erase(settings, PARKED_DISPLAY_KEY)
+    -- Not erased: git reports a file as modified by its size alone, even if
+    -- the clean filter drops the difference.
+    obs.obs_data_set_string(settings, PARKED_DISPLAY_KEY, "")
     if obs.obs_data_get_string(settings, "display_uuid") == "" then
       set_display(source, parked)
     end

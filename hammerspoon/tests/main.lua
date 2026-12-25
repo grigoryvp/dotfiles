@@ -77,6 +77,10 @@ assert(calls[1][1] == "Profiles" and calls[1][2] == "B")
 calls = {}
 assert(request({command = "paste_date_tag"}) == 200)
 assert(calls[1][1] == "_paste" and calls[1][2]:match("^#%d%d%d%d$"))
+calls = {}
+assert(request({command = "paste_date"}) == 200)
+assert(calls[1][1] == "_paste" and
+  calls[1][2]:match("^%d%d%d%d%.%d%d%.%d%d$"))
 assert(request("") == 400)
 assert(request({command = "unknown"}) == 400)
 restoreHs()

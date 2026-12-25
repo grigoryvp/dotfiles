@@ -3556,7 +3556,30 @@
                                         "value": 0
                                     }
                                 ],
-                                "description": "m2-d for month and day hashtag",
+                                "description": "m2-d for full date",
+                                "from": { "key_code": "d" },
+                                "to": [{ "shell_command": "curl http://localhost:2020 -d '{\"command\": \"paste_date\"}' 2>/dev/null" }],
+                                "type": "basic"
+                            },
+                            {
+                                "conditions": [
+                                    {
+                                        "name": "_m1",
+                                        "type": "variable_if",
+                                        "value": 0
+                                    },
+                                    {
+                                        "name": "_m2",
+                                        "type": "variable_if",
+                                        "value": 1
+                                    },
+                                    {
+                                        "name": "_m3",
+                                        "type": "variable_if",
+                                        "value": 1
+                                    }
+                                ],
+                                "description": "m2-m3-d for month and day hashtag",
                                 "from": { "key_code": "d" },
                                 "to": [{ "shell_command": "curl http://localhost:2020 -d '{\"command\": \"paste_date_tag\"}' 2>/dev/null" }],
                                 "type": "basic"

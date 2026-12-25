@@ -571,6 +571,10 @@ function App:startHttpServer()
       self:_paste(json.text)
       return "", 200, {}
 
+    elseif json.command == "paste_date" then
+      self:_paste(os.date("%Y.%m.%d"))
+      return "", 200, {}
+
     elseif json.command == "paste_date_tag" then
       self:_paste(os.date("#%m%d"))
       return "", 200, {}

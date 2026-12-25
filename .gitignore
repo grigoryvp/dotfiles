@@ -1,6 +1,4 @@
 karabiner/automatic_backups/
 karabiner/assets/
 .ruff_cache
-obs/scenes/*
-!obs/scenes/main.json
 __pycache__/

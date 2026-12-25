@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the tests and linters of Hammerspoon, iTerm and Wox plugins, the
-# MCP Gateway and the Claude Code hooks; see AGENTS.md. Exits non-zero on the
-# first failure.
+# MCP Gateway, the OBS template and the Claude Code hooks; see AGENTS.md.
+# Exits non-zero on the first failure.
 set -e
 cd "$(dirname "$0")"
 
@@ -31,6 +31,11 @@ py --with pytest --with pytest-timeout --with wox-plugin pytest --quiet -p no:ca
 echo "1mcp: pytest"
 py --with pytest --with pytest-timeout pytest --quiet -p no:cacheprovider --timeout 120 1mcp/tests
 
+# configure_macos.sh runs the script with the Python of macOS
+echo "obs: pytest"
+uv run --quiet --no-project --python 3.9 --with pytest --with pytest-timeout \
+  pytest --quiet -p no:cacheprovider --timeout 120 obs/tests
+
 echo "claude hooks: pytest"
 hooks() {
   py --with tree-sitter --with tree-sitter-bash "$@"
@@ -40,8 +45,8 @@ hooks --with pytest --with pytest-timeout pytest --quiet -p no:cacheprovider \
 
 echo "python: ruff"
 # iTerm runs the scripts, so their shebangs need no executable bit.
-ruff check --quiet --extend-ignore EXE001 iterm wox 1mcp .claude/hooks
-ruff format --quiet --check iterm wox 1mcp .claude/hooks
+ruff check --quiet --extend-ignore EXE001 iterm wox 1mcp obs .claude/hooks
+ruff format --quiet --check iterm wox 1mcp obs .claude/hooks
 
 echo "python: mypy"
 # Run from the dirs, so the scripts' imports of each other resolve.
@@ -50,6 +55,7 @@ echo "python: mypy"
 (cd wox/plugins/single-file && \
   py --with wox-plugin --with mypy mypy --ignore-missing-imports *.py)
 (cd 1mcp && py --with mypy mypy *.py)
+(cd obs && py --with pytest --with mypy mypy template.py tests)
 (cd .claude/hooks && hooks --with pytest --with mypy mypy bash.py tests)
 
 echo "all passed"

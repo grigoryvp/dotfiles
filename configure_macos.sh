@@ -558,20 +558,29 @@ _obs_ini_set() {
   ' "$ini" > "$ini.new" && mv "$ini.new" "$ini"
 }
 
-# OBS saves a collection as "<name>.json.tmp" renamed over "<name>.json", which
-# would replace a symlinked file: the whole dir is symlinked instead, and git
-# tracks only "main.json". The collection refers to this repo, the Lua scripts
-# and the glitch shader, by absolute paths.
+# An existing scene collection is updated only by "obs load", see
+# "specs/obs-template.spec.md"
 _configure_obs() {
   # A running OBS writes its collection and settings back on exit
   _obs_quit
   dir="$HOME/Library/Application Support/obs-studio/basic"
   mkdir -p "$dir"
-  _link_dir ~/dotfiles/obs/scenes "$dir/scenes"
-  # Git runs filters from the root of the working tree
-  git -C ~/dotfiles config filter.obs-scaling.clean \
-    "sed -E -f obs/clean-scenes.sed"
-  git -C ~/dotfiles config filter.obs-scaling.smudge cat
+  # Scene collections used to be stored in the repo
+  if [ -L "$dir/scenes" ]; then
+    rm "$dir/scenes"
+    if [ -d ~/dotfiles/obs/scenes ] \
+      && ! mv ~/dotfiles/obs/scenes "$dir/scenes"; then
+      echo "❌ Failed to move '~/dotfiles/obs/scenes', aborting" >&2
+      exit 1
+    fi
+    git -C ~/dotfiles config --remove-section filter.obs-scaling \
+      2>/dev/null || true
+  fi
+  if ! [ -e "$dir/scenes/main.json" ] \
+    && ! python3 ~/dotfiles/obs/template.py load; then
+    echo "❌ Failed to load the OBS template, aborting" >&2
+    exit 1
+  fi
   _obs_ini_set Basic SceneCollection main
   _obs_ini_set Basic SceneCollectionFile main
   # Effect hotkeys are plain keys, which must not fire in other apps

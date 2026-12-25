@@ -7,7 +7,7 @@
 -- disconnected one, so its display is parked in its own settings. System
 -- audio capture starts with any settings, so its sources are removed and
 -- recreated; removed ones are kept in this script's settings, which are saved
--- with the scene collection.
+-- with the scene collection, and template.py reads them from there.
 
 local obs = obslua
 
@@ -64,9 +64,7 @@ local function unpark_screen(source)
   local settings = obs.obs_source_get_settings(source)
   local parked = obs.obs_data_get_string(settings, PARKED_DISPLAY_KEY)
   if parked ~= "" then
-    -- Not erased: git reports a file as modified by its size alone, even if
-    -- the clean filter drops the difference.
-    obs.obs_data_set_string(settings, PARKED_DISPLAY_KEY, "")
+    obs.obs_data_erase(settings, PARKED_DISPLAY_KEY)
     if obs.obs_data_get_string(settings, "display_uuid") == "" then
       set_display(source, parked)
     end

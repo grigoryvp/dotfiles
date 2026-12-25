@@ -25,6 +25,3 @@
 *.js    diff=java
 *.ts    diff=java
 *.java  diff=java
-
-# Drops volatile OBS state, see "obs/clean-scenes.sed" and "_configure_obs"
-obs/scenes/main.json filter=obs-scaling

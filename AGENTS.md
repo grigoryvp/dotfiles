@@ -43,6 +43,13 @@ according to `specs/observability.spec.md` in
 `hammerspoon/observability.html`; iTerm scripts write to it through
 `iterm/Scripts/AutoLaunch/workflow.py`.
 
+## OBS Template
+
+Keeps scenes, sources and filters of OBS in `obs/template.json`, the only
+part of its config under git; `obs load` and `obs save` move them to and from
+OBS. Implemented according to `specs/obs-template.spec.md` in
+`obs/template.py` and `obs/save-on-request.lua`.
+
 ## CouchDB Sync
 
 Pulls the CouchDB databases of all online tailnet devices of the same user.
@@ -55,10 +62,11 @@ Descriptions of its features are in `hammerspoon/AGENTS.md`.
 
 # Tests
 
-After changing code of Hammerspoon, iTerm plugins, Wox plugins or Claude
-Code hooks run `./test.sh`: tests, ruff and mypy; fix what it reports. New
-logic and changed behavior come with tests; outdated tests are updated, not
-deleted to make them pass. Tests check behavior of the code, not of mocks.
+After changing code of Hammerspoon, iTerm plugins, Wox plugins, OBS template
+or Claude Code hooks run `./test.sh`: tests, ruff and mypy; fix what it
+reports. New logic and changed behavior come with tests; outdated tests are
+updated, not deleted to make them pass. Tests check behavior of the code, not
+of mocks.
 
 - Hammerspoon: `hammerspoon/test.lua`, plain Lua with `assert` and a mock
   of the `hs` API, runs the tests of each area from `hammerspoon/tests/`;
@@ -67,6 +75,8 @@ deleted to make them pass. Tests check behavior of the code, not of mocks.
   `wox/tests`, MCP Gateway: pytest in `1mcp/tests`. Not next to the
   plugins: iTerm runs every file in AutoLaunch and Wox loads every file in
   its plugins dir.
+- OBS template: pytest in `obs/tests`, with a fake OBS that reads its config
+  on start and writes it on exit.
 - Claude Code hooks: pytest in `.claude/hooks/tests`, cases of commands the
   Bash hook allows, asks about or denies.
 - Contracts between the parts are tested too: the RPCs that Wox calls exist

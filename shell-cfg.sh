@@ -179,6 +179,14 @@ if [ "$(uname)" = "Darwin" ]; then
     ~/dotfiles/obs/camera-setup.sh
   }
 
+  # Homebrew installs "obs" that starts the app
+  obs() {
+    case "$1" in
+      load|save) ~/dotfiles/obs/template.py "$@" ;;
+      *) command obs "$@" ;;
+    esac
+  }
+
 else
   # Remap caps lock to backspace.
   # gsettings set org.gnome.desktop.input-sources xkb-options "['caps:backspace']"

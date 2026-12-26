@@ -917,7 +917,14 @@ _configure_input_sources() {
        <key>Bundle ID</key>
        <string>com.apple.inputmethod.Kotoeri.RomajiTyping</string>
        <key>InputSourceKind</key><string>Keyboard Input Method</string>
+     </dict>' \
+    '<dict>
+       <key>Bundle ID</key>
+       <string>com.apple.CharacterPaletteIM</string>
+       <key>InputSourceKind</key><string>Non Keyboard Input Method</string>
      </dict>'
+  # The system re-adds the palette when it's missing from the list, takes
+  # that for a newly added input source and turns the menu below back on.
   # The layout is switched by a Karabiner hotkey, so the menu bar indicator
   # only takes up space.
   defaults write com.apple.TextInputMenu visible -bool false

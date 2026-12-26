@@ -123,10 +123,10 @@ _switch_dotfiles_to_ssh() {
 }
 
 _clone_knowledge_base() {
-  if [ -e ~/.xi ]; then
+  if [ -e ~/xi ]; then
     echo "Knowledge base already cloned"
   elif [ -e ~/.ssh/.uploaded_to_github ]; then
-    git clone git@github.com:grigoryvp/xi.git ~/.xi
+    git clone git@github.com:grigoryvp/xi.git ~/xi
   else
     echo "Not cloning knowledge base since ssh keys are not uploaded"
   fi

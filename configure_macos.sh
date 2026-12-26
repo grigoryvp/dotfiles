@@ -2025,12 +2025,20 @@ configure() {
     touch ~/.ssh/.uploaded_to_github
   fi
 
-  if [ -e ~/.xi ]; then
+  if [ -e ~/xi ]; then
     echo "Knowledge base already cloned"
   elif [ -e ~/.ssh/.uploaded_to_github ]; then
-    git clone git@github.com:grigoryvp/xi.git ~/.xi
+    git clone git@github.com:grigoryvp/xi.git ~/xi
   else
     echo "Not cloning knowledge base since ssh keys are not uploaded"
+  fi
+
+  if [ -e ~/tools ]; then
+    echo "Tools already cloned"
+  elif [ -e ~/.ssh/.uploaded_to_github ]; then
+    git clone git@github.com:grigoryvp/tools.git ~/tools
+  else
+    echo "Not cloning tools since ssh keys are not uploaded"
   fi
 
   _clone_skills

@@ -225,6 +225,7 @@ class App {
     $this._installFonts();
 
     $this._getXiWindows();
+    $this._getTools();
     $this._getSkills();
 
     # Symlink PowerShel config file into PowerShell config dir.
@@ -909,7 +910,7 @@ class App {
   _getXiWindows() {
     if ($this._isTest) { return; }
     $uri = "git@github.com:grigoryvp/xi.git";
-    $dstDir = $this._path(@("~", ".xi"));
+    $dstDir = $this._path(@("~", "xi"));
     if (Test-Path -Path "$dstDir") {
       Write-Host "xi already cloned";
       return;
@@ -917,6 +918,24 @@ class App {
     Write-Host "cloning xi into $dstDir";
     & git clone $uri $dstDir;
     return;
+  }
+
+
+  _getTools() {
+    if ($this._isTest) { return; }
+    $dstDir = $this._path(@("~", "tools"));
+    if (Test-Path -Path "$dstDir") {
+      Write-Host "tools already cloned";
+      return;
+    }
+    $markerPath = $this._path(@("~", ".ssh", ".uploaded_to_github"));
+    if (-not (Test-Path -Path "$markerPath")) {
+      Write-Host "Not cloning tools since ssh keys are not uploaded";
+      return;
+    }
+    Write-Host "cloning tools into $dstDir";
+    & git clone "git@github.com:grigoryvp/tools.git" $dstDir;
+    if ($LASTEXITCODE -ne 0) { throw "Failed to clone tools" }
   }
 
 
@@ -952,7 +971,7 @@ class App {
   # Not used since VSCode always opens host dir even if remoting WSL.
   _getXiWSL() {
     if ($this._isTest) { return; }
-    $dstDir = "\\wsl$\Ubuntu\home\user\.xi"
+    $dstDir = "\\wsl$\Ubuntu\home\user\xi"
     if (Test-Path -Path "$dstDir") {
       Write-Host "xi already cloned";
       return;

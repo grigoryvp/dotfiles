@@ -328,6 +328,7 @@
   ],
   "workbench.editor.empty.hint": "hidden",
   "xi.debug": false,
+  "xi.lookupPath": "~/xi",
   "cSpell": {
     "caseSensitive": false,
     "checkLimit": 10000,

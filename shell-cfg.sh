@@ -258,7 +258,7 @@ fi
 # cd aliases for wsl-mac-nix consistency
 alias cdh="cd ${HOME}"
 alias cdd="cd ${HOME}/Documents"
-alias cdx="cd ${HOME}/xi"
+alias cdx="cd ${HHOME}/xi"
 alias cdc="cd ${HHOME}/dotfiles"
 alias cds="cd ${HHOME}/skills"
 alias cdg="cd ${HHOME}/git"

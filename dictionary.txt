@@ -304,11 +304,13 @@ chirality
 Chober
 choco
 chromakey
+Chronal
 chruby
 CI_PIPELINE_IID
 CIMD
 Cinderswallow
 Cingulate
+Cinquedea
 CIO
 Citaqualotl
 Citus
@@ -317,6 +319,7 @@ clangd
 classmethod
 classoption
 Classpath
+clau.de
 claudefordesktop
 Clayshaper
 clck.ru
@@ -717,6 +720,7 @@ Greatblade
 Greatclub
 Greathammer
 Greathelm
+Greatsword
 Greatwolf
 Greenplum
 Greentusk
@@ -936,6 +940,7 @@ keymap
 keypair
 keypresses
 KEYUP
+Khanda
 kibibyte
 killall
 Kimi
@@ -1113,6 +1118,7 @@ MDM
 mdns
 mdutil
 mebibyte
+Mechanised
 MEDS
 Medved
 memmove
@@ -1122,6 +1128,7 @@ Memtable
 Merveil
 MESI
 mesos
+Messer
 metacharacter
 metaclass
 metaclasses
@@ -1678,6 +1685,7 @@ Shieldbearer
 Shockwarden
 Shortbow
 shortenworld
+Shortsword
 shutil
 Sidereus
 SIGALRM
@@ -2912,4 +2920,3 @@ zx
 ЭЦП
 юнит
 юнитов
-clau.de

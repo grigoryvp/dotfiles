@@ -210,6 +210,7 @@ bit.ly
 Bitget
 Bitterbind
 Bjarne
+Blackblooded
 Blackbraid
 Blacksteel
 Bladebitter
@@ -2920,3 +2921,5 @@ zx
 ЭЦП
 юнит
 юнитов
+Tecrod
+Ulaman

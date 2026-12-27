@@ -1845,7 +1845,7 @@ addRemap(["2", "appname", "Path of Exile"], ["m2"], ["send", "`"{!}(non-curse|al
 
 ;;  m2-3 for game text
 ;; FIXME: not working with 'shift'
-addRemap(["3", "appname", "Path of Exile 2"], ["m2"], ["send", "`"{!}(resistances|cursed|ailment application|break armour|recovery|chilled ground)`""])
+addRemap(["3", "appname", "Path of Exile 2"], ["m2"], ["send", "`"{!}% ma|r el|f l|tes|nu|mage$|emp|chi|cke|k,|a ch|col|fir|tn|ois|eq`""])
 addRemap(["3", "appname", "Path of Exile"], ["m2"], ["send", "`"{!}(non-curse|all maximum|cannot regenerate|less recovery|monster damage|monster elemental|goatmen|reduced flask|taunted|extra physical|projectiles)|((40|60|80|100)% deli)|memories`""])
 
 ;;  m2-4 for game text

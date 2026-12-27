@@ -3167,12 +3167,13 @@
                                     },
                                     {
                                         "bundle_identifiers": [
-                                            "^com\\.anthropic\\.claudefordesktop$"
+                                            "^com\\.anthropic\\.claudefordesktop$",
+                                            "^com\\.openai\\.codex$"
                                         ],
                                         "type": "frontmost_application_if"
                                     }
                                 ],
-                                "description": "m1-d to show/hide sidebar in Claude desktop",
+                                "description": "m1-d to show/hide sidebar in Claude and ChatGPT desktop",
                                 "from": {
                                     "key_code": "d",
                                     "modifiers": { "optional": ["any"] }

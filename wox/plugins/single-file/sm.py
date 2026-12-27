@@ -17,7 +17,8 @@
 
 # Wox front end of Skill Manager; the logic lives in iterm/Scripts/AutoLaunch/sm.py.
 
-import asyncio
+import sys
+from pathlib import Path
 
 from wox_plugin import (
     ActionContext,
@@ -32,32 +33,15 @@ from wox_plugin import (
     WoxImage,
 )
 
+# Wox runs the plugin without its directory on sys.path.
+sys.path.append(str(Path(__file__).parent))
+from shared.iterm_rpc import invoke_iterm
+
 ICON = WoxImage.new_emoji("🧩")
 COMMANDS = {
     "sync": "Link skills from ~/skills into the agents",
     "pull": "Pull the skill repos and link their skills",
 }
-
-
-# Returns the error text, or None on success. RPCs return before doing their
-# work, so its outcome shows up in Observability next to the notch.
-# The expression goes in argv, so it needs no AppleScript escaping.
-async def invoke_iterm(expression: str) -> str | None:
-    proc = await asyncio.create_subprocess_exec(
-        "osascript",
-        "-e",
-        "on run argv",
-        "-e",
-        'tell application id "com.googlecode.iterm2" to '
-        "invoke API expression (item 1 of argv)",
-        "-e",
-        "end run",
-        expression,
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    _, stderr = await proc.communicate()
-    return stderr.decode().strip() if proc.returncode else None
 
 
 class SkillManager:

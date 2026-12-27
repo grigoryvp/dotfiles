@@ -258,12 +258,18 @@ fi
 # cd aliases for wsl-mac-nix consistency
 alias cdh="cd ${HOME}"
 alias cdd="cd ${HOME}/Documents"
-alias cdx="cd ${HHOME}/xi"
-alias cdc="cd ${HHOME}/dotfiles"
-alias cds="cd ${HHOME}/skills"
-alias cdg="cd ${HHOME}/git"
-alias cdt="cd ${HHOME}/tools"
 alias cdhh="cd ${HHOME}"
+
+# Shared with the Wox and iTerm plugins. The here-doc keeps the loop in the
+# current shell; "-r" works in both the Go yq and the Python one from apt.
+BOOKMARKS_CFG="${HHOME}/dotfiles/bookmarks.json"
+if [ -e "$BOOKMARKS_CFG" ] && command -v yq >/dev/null; then
+  while read -r CUR_CMD CUR_DIR; do
+    [ -n "$CUR_CMD" ] && alias "$CUR_CMD=cd '$HHOME${CUR_DIR#\~}'"
+  done <<EOF
+$(yq -r 'to_entries[] | .key + " " + .value.path' "$BOOKMARKS_CFG")
+EOF
+fi
 
 # Wox keeps settings in SQLite; sync only the rows listed here via
 # wox-settings.sql. WOX_CFG_KEYS holds "plugin_id:key" pairs from the

@@ -21,7 +21,7 @@ async def _split_with_fixed_pane(
 
     # The library seeds preferred_size from grid_size only when it first sees
     # a session, and async_update_layout() sends it for every pane, so a pane
-    # resized since then (e.g. gm.py's bottom one) would snap back.
+    # resized since then (e.g. tabs.py's bottom one) would snap back.
     for other in tab.all_sessions:
         if other.grid_size is not None:
             other.preferred_size = other.grid_size
@@ -45,7 +45,7 @@ async def _split_with_fixed_pane(
     return pane
 
 
-# These two are also used by gm.py for the tabs it opens.
+# These two are also used by tabs.py for the tabs it opens.
 async def split_with_bottom_pane(
     window: iterm2.Window,
     tab: iterm2.Tab,
@@ -127,6 +127,6 @@ async def main(connection):
     await custom_vertical_split.async_register(connection)
 
 
-# gm.py imports this file.
+# tabs.py imports this file.
 if __name__ == "__main__":
     iterm2.run_forever(main)

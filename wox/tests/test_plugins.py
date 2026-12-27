@@ -2,6 +2,7 @@ import ast
 import re
 from pathlib import Path
 
+import bookmarks
 import gm
 import sm
 
@@ -57,6 +58,7 @@ def test_rpcs_exist(run_query):
     gm_commands = [c for c in gm.COMMANDS if c not in ("status", "create", "fetch")]
     invoked = []
     for module, keyword, commands in [
+        (bookmarks, "cdc", [""]),
         (gm, "gm", [*gm_commands, "create my-repo", "fetch github.com/a/b"]),
         (sm, "sm", sm.COMMANDS),
         (iterm, "iterm", iterm.COMMANDS),

@@ -2,13 +2,16 @@
 # registered by name for the test to call, the Scripts menu and `ps` are
 # state of the fake.
 import asyncio
+import json
 import os
 import time
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import iterm2
 import pytest
+import tabs
 import workflow
 
 
@@ -126,3 +129,105 @@ async def until(condition: Callable[[], object], timeout: float = 5) -> None:
         if time.monotonic() > deadline:
             raise AssertionError("timed out")
         await asyncio.sleep(0.01)
+
+
+# Stand-ins for the iTerm API objects the scripts read and change.
+class FakeSession:
+    def __init__(self, path: str):
+        self.path = path
+        self.typed: list[str] = []
+        self.active = False
+
+    async def async_get_variable(self, name: str) -> str | None:
+        return self.path if name == "path" else None
+
+    async def async_send_text(self, text: str) -> None:
+        self.typed.append(text)
+
+    async def async_activate(self) -> None:
+        self.active = True
+
+
+class FakeTab:
+    # Keywords are user variables: worktree="/x" is user.worktree.
+    def __init__(self, title: str | None, paths: list[str], **user: str):
+        self.variables: dict[str, str | None] = {"titleOverride": title}
+        self.variables.update({f"user.{name}": v for name, v in user.items()})
+        self.sessions = [FakeSession(path) for path in paths]
+        self.current_session = self.sessions[0] if self.sessions else None
+        self.active = False
+
+    async def async_get_variable(self, name: str) -> str | None:
+        return self.variables.get(name)
+
+    async def async_set_variable(self, name: str, value: str) -> None:
+        self.variables[name] = value
+
+    async def async_set_title(self, title: str) -> None:
+        self.variables["titleOverride"] = title
+
+    async def async_activate(self) -> None:
+        self.active = True
+
+
+class FakeWindow:
+    def __init__(self, tabs: list[FakeTab]):
+        self.tabs = tabs
+        self.current_tab = tabs[0] if tabs else None
+
+    async def async_create_tab(self, profile_customizations=None) -> FakeTab:
+        directory = json.loads(profile_customizations.values["Working Directory"])
+        tab = FakeTab(None, [directory])
+        self.tabs.append(tab)
+        return tab
+
+
+# Starts the script's main() with these windows and returns its RPCs by name.
+async def start(
+    monkeypatch: pytest.MonkeyPatch, script: ModuleType, windows: list[FakeWindow]
+) -> dict[str, Callable]:
+    iterm = FakeITerm(monkeypatch)
+    app = SimpleNamespace(windows=windows, current_window=windows[0])
+
+    async def activate(**kwargs) -> None:
+        pass
+
+    app.async_activate = activate
+
+    async def get_app(connection):
+        return app
+
+    async def split(window, tab, session, profile_customizations=None):
+        # Lets concurrent calls interleave, as the real API does.
+        await asyncio.sleep(0)
+        pane = FakeSession(session.path)
+        tab.sessions.append(pane)
+        return pane
+
+    monkeypatch.setattr(iterm2, "async_get_app", get_app)
+    monkeypatch.setattr(tabs, "split_with_bottom_pane", split)
+    monkeypatch.setattr(tabs, "split_with_right_pane", split)
+    await script.main(None)
+    return iterm.rpcs
+
+
+def finished(posts: list[dict]) -> list[dict]:
+    return [p for p in posts if p["command"] == "task_finish"]
+
+
+# Calls one RPC of the script and returns the finished command's task_finish.
+def run_rpc(
+    monkeypatch: pytest.MonkeyPatch,
+    posts: list[dict],
+    script: ModuleType,
+    windows: list[FakeWindow],
+    rpc: str,
+    **kwargs,
+) -> dict:
+    async def main() -> dict:
+        rpcs = await start(monkeypatch, script, windows)
+        await rpcs[rpc](**kwargs)
+        await until(lambda: finished(posts), 30)
+        return finished(posts)[0]
+
+    return asyncio.run(main())

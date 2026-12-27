@@ -5,8 +5,10 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
+import fake_iterm
 import gm
 import pytest
+from fake_iterm import FakeTab, FakeWindow
 
 
 def test_parse_repo_url():
@@ -93,8 +95,7 @@ def test_tab_title(tmp_path):
     (tmp_path / gm.CATALOG_INFO).write_text(
         "kind: Component\nmetadata:\n  name: repo\n  tab: <a\\b>\nspec: {}\n"
     )
-    # HTML titles, and a backslash would start interpolation.
-    assert gm.tab_title("repo", tmp_path) == "&lt;a\\\\b&gt;"
+    assert gm.tab_title("repo", tmp_path) == "<a\\b>"
 
 
 def test_tab_branch():
@@ -768,86 +769,6 @@ def test_parse_repo_url_edge_cases():
         assert gm.parse_repo_url(url) is None, url
 
 
-# Stand-ins for the iTerm API objects GM reads and changes.
-class FakeSession:
-    def __init__(self, path: str):
-        self.path = path
-        self.typed: list[str] = []
-        self.active = False
-
-    async def async_get_variable(self, name: str) -> str | None:
-        return self.path if name == "path" else None
-
-    async def async_send_text(self, text: str) -> None:
-        self.typed.append(text)
-
-    async def async_activate(self) -> None:
-        self.active = True
-
-
-class FakeTab:
-    def __init__(self, title: str | None, paths: list[str], worktree=None):
-        self.variables = {"titleOverride": title, "user.worktree": worktree}
-        self.sessions = [FakeSession(path) for path in paths]
-        self.current_session = self.sessions[0] if self.sessions else None
-        self.active = False
-
-    async def async_get_variable(self, name: str) -> str | None:
-        return self.variables.get(name)
-
-    async def async_set_variable(self, name: str, value: str) -> None:
-        self.variables[name] = value
-
-    async def async_set_title(self, title: str) -> None:
-        self.variables["titleOverride"] = title
-
-    async def async_activate(self) -> None:
-        self.active = True
-
-
-def restored_tab(windows: list, worktree: Path, repo: str = "repo"):
-    return asyncio.run(gm.find_restored_tab(windows, worktree, repo))
-
-
-def test_find_restored_tab(tmp_path):
-    worktree = tmp_path / "repo--x"
-    path = str(worktree)
-    linked = FakeTab("repo", [path], worktree="/elsewhere")
-    other_title = FakeTab("other", [path])
-    untitled = FakeTab(None, [path])
-    other_dir = FakeTab("repo", ["/elsewhere"])
-    restored = FakeTab("repo", ["/elsewhere", path])
-    second = FakeTab("repo", [path])
-    windows = [
-        SimpleNamespace(tabs=[linked, other_title]),
-        SimpleNamespace(tabs=[untitled, other_dir, restored, second]),
-    ]
-    assert restored_tab(windows, worktree) is restored
-    assert restored_tab(windows[:1], worktree) is None
-    assert restored_tab([SimpleNamespace(tabs=[untitled, other_dir])], worktree) is None
-
-
-def test_find_restored_tab_with_catalog_title(tmp_path):
-    (tmp_path / gm.CATALOG_INFO).write_text("metadata:\n  tab: <x>\n")
-    raw = FakeTab("<x>", [str(tmp_path)])
-    escaped = FakeTab("&lt;x&gt;", [str(tmp_path)])
-    assert restored_tab([SimpleNamespace(tabs=[raw, escaped])], tmp_path) is escaped
-
-
-class FakeWindow:
-    def __init__(self, tabs: list[FakeTab]):
-        self.tabs = tabs
-        self.current_tab = tabs[0] if tabs else None
-
-    async def async_create_tab(self, profile_customizations=None) -> FakeTab:
-        directory = profile_customizations.values["Custom Directory"]
-        tab = FakeTab(None, [directory])
-        self.tabs.append(tab)
-        return tab
-
-
-# Runs main() against fake iTerm objects, calls one RPC and returns the
-# finished command's task_finish.
 def run_rpc(
     monkeypatch,
     posts,
@@ -855,48 +776,9 @@ def run_rpc(
     rpc: str,
     clis: dict[str, str] | None = None,
     **kwargs,
-):
-    rpcs = {}
-
-    class Registered:
-        def __init__(self, fn):
-            rpcs[fn.__name__] = fn
-
-        async def async_register(self, connection) -> None:
-            pass
-
-    app = SimpleNamespace(windows=windows, current_window=windows[0])
-
-    async def activate(**kwargs) -> None:
-        pass
-
-    app.async_activate = activate
-
-    async def get_app(connection):
-        return app
-
-    async def split(window, tab, session, profile_customizations=None):
-        pane = FakeSession(session.path)
-        tab.sessions.append(pane)
-        return pane
-
-    monkeypatch.setattr(gm.iterm2, "RPC", Registered)
-    monkeypatch.setattr(gm.iterm2, "async_get_app", get_app)
-    monkeypatch.setattr(gm, "split_with_bottom_pane", split)
-    monkeypatch.setattr(gm, "split_with_right_pane", split)
+) -> dict:
     monkeypatch.setattr(gm, "find_cli", lambda name: (clis or {}).get(name))
-    # main() sets them; restored for the other tests.
-    monkeypatch.setattr(gm.workflow, "_queue", None)
-    monkeypatch.setattr(gm.workflow, "_source", "iterm")
-
-    async def main() -> dict:
-        await gm.main(None)
-        await rpcs[rpc](**kwargs)
-        while not (done := [p for p in posts if p["command"] == "task_finish"]):
-            await asyncio.sleep(0.01)
-        return done[0]
-
-    return asyncio.run(asyncio.wait_for(main(), 30))
+    return fake_iterm.run_rpc(monkeypatch, posts, gm, windows, rpc, **kwargs)
 
 
 @pytest.fixture
@@ -937,6 +819,31 @@ def test_go_activates_restored_tab(worktrees, monkeypatch, posts):
     assert finish["ok"] is True
     assert restored.active
     assert len(window.tabs) == 2
+
+
+def test_go_finds_restored_tab_by_catalog_title(worktrees, monkeypatch, posts):
+    path = worktrees.restored
+    (path / gm.CATALOG_INFO).write_text("metadata:\n  tab: <x>\n")
+    window = FakeWindow([FakeTab("&lt;x&gt;", [str(path)])])
+    run_rpc(monkeypatch, posts, [window], "gm_go_done", worktree=str(path))
+    assert len(window.tabs) == 1
+    assert window.tabs[0].active
+
+
+def test_go_opens_missing_tab(worktrees, monkeypatch, posts):
+    window = FakeWindow(iterm_tabs(worktrees))
+    path = str(worktrees.missing)
+    finish = run_rpc(monkeypatch, posts, [window], "gm_go_done", worktree=path)
+    assert finish["ok"] is True
+    [tab] = window.tabs[2:]
+    assert tab.variables == {
+        "titleOverride": "r",
+        "user.worktree": path,
+        "user.branch": "missing",
+    }
+    assert [s.path for s in tab.sessions] == [path] * 3
+    assert [s.typed for s in tab.sessions] == [["claude"], [], []]
+    assert tab.sessions[0].active
 
 
 def test_clone_projects(remote):

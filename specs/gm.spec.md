@@ -375,9 +375,9 @@ below). Dismissing either chooser or a failure does nothing.
   alike, gets the shift-cmd-d layout, a bottom pane of 10 rows, and then
   the top pane is split with cmd-d into a right pane of 80 columns. The
   layout lives in `split_with_bottom_pane()` and `split_with_right_pane()`
-  in `iterm/Scripts/AutoLaunch/split.py`, which `gm.py` imports (the
-  AutoLaunch dir is on `sys.path`) rather than calling its RPC, so GM
-  doesn't depend on that script running. The new panes get the same initial
+  in `iterm/Scripts/AutoLaunch/split.py`, which `tabs.py`, the tab code
+  shared with Bookmarks, imports (the AutoLaunch dir is on `sys.path`) rather
+  than calling its RPC, so GM doesn't depend on that script running. The new panes get the same initial
   directory as the tab, since the profile's "recycle" mode would depend on
   the top shell having started. `gm new` and `gm go` type `claude` into the
   top left pane and the install command, if any, into the right one,

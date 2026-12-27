@@ -1,0 +1,7 @@
+{
+  "cdx": {"tab": "xi", "path": "~/xi"},
+  "cdc": {"tab": "config", "path": "~/dotfiles"},
+  "cds": {"tab": "skills", "path": "~/skills"},
+  "cdg": {"tab": "git", "path": "~/git"},
+  "cdt": {"tab": "tools", "path": "~/tools"}
+}

@@ -36,7 +36,7 @@ iTerm script: RPC iterm_reload() -> run_in_background(): restart
 - **Changed**: the newest mtime of the script and of the AutoLaunch modules
   it imports (transitively, found with `ast`) is later than its process
   start (`ps -o lstart`, one-second precision). So a change in `workflow.py`
-  restarts both `gm.py` and `sm.py`. A half-written script that doesn't
+  restarts `gm.py`, `sm.py` and `bookmarks.py`. A half-written script that doesn't
   parse counts by its own mtime, so neither the check nor the start of
   `reload.py` fails on it.
 - **Not running scripts**: one-shot ones like `settings.py` are launched if

@@ -38,9 +38,14 @@ $COLOR_BLUE = ([ConsoleColor]::Blue);
 $COLOR_MAGENTA = ([ConsoleColor]::Magenta);
 
 function cdd() { Set-Location ~/Documents; }
-function cdc() { Set-Location ~/dotfiles; }
-function cdx() { Set-Location ~/xi; }
 function cdh() { Set-Location ~; }
+# Shared with shell-cfg.sh and the Wox and iTerm plugins.
+$_bookmarks = Get-Content ~/dotfiles/bookmarks.json | ConvertFrom-Json;
+foreach ($_bookmark in $_bookmarks.PSObject.Properties) {
+  $_dir = $_bookmark.Value.path;
+  # The closure keeps this iteration's $_dir.
+  Set-Item "function:$($_bookmark.Name)" { Set-Location $_dir }.GetNewClosure();
+}
 function mcd() { & mkdir $Args[0]; Set-Location $Args[0] }
 #  Reopen in the existing vscode window
 function c() { & code -r $Args }

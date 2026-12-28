@@ -133,13 +133,28 @@ function menuitem.showUnlessFullscreen(canvas)
 end
 
 
--- Shows a hidden GraphItem or TextItem back. returnToMenuBar() creates
--- the item anew: with a default name, and with the menu but without the
--- click callback.
-local function returnToMenuBar(inst)
-  inst._item:returnToMenuBar()
-  inst._item:autosaveName(inst._name)
+-- Shows a GraphItem or TextItem. Created on the first show, not on start:
+-- macOS puts a shown back item where it was removed, and the items hidden
+-- at start came back in a wrong order once the graphs got wider.
+-- returnToMenuBar() creates the item anew: with a default name, and with
+-- the menu but without the click callback.
+local function showItem(inst)
+  if not inst._item then
+    -- macOS keeps the places of the items by their autosave names, and
+    -- the default names are by the count of the items, so a name is given
+    inst._item = hs.menubar.new(true, inst._name)
+    if inst._menu then inst._item:setMenu(inst._menu) end
+  else
+    inst._item:returnToMenuBar()
+    inst._item:autosaveName(inst._name)
+  end
   if inst._onClick then inst._item:setClickCallback(inst._onClick) end
+end
+
+
+local function setItemMenu(inst, menu)
+  inst._menu = menu
+  if inst._item then inst._item:setMenu(menu) end
 end
 
 
@@ -150,20 +165,17 @@ local GraphItem = {}
 GraphItem.__index = GraphItem
 
 
--- macOS keeps the places of the items by their autosave names, and the
--- default names are by the count of the items, so a name is given
+-- Hidden until the first graph: an empty item still takes space
 function GraphItem.new(name)
-  local inst = setmetatable({
-    _item = hs.menubar.new(true, name),
+  return setmetatable({
+    -- See showItem()
+    _item = nil,
     _name = name,
     _graph = nil,
     _canvas = nil,
     -- See menuitem.updateGraph()
     _drawn = {base = 0, count = 0},
   }, GraphItem)
-  -- Hidden until the first graph: an empty item still takes space
-  inst._item:removeFromMenuBar()
-  return inst
 end
 
 
@@ -178,7 +190,7 @@ function GraphItem:set(graph_data, max_len)
     return
   end
   if not self._graph then
-    returnToMenuBar(self)
+    showItem(self)
   end
   if not self._graph or self._graph.max_len ~= max_len then
     local placeholder = hs.canvas.new({
@@ -227,17 +239,15 @@ local TextItem = {}
 TextItem.__index = TextItem
 
 
--- See GraphItem.new() for the name
+-- Hidden until the first text: an item with an empty title still takes
+-- space
 function TextItem.new(name)
-  local inst = setmetatable({
-    _item = hs.menubar.new(true, name),
+  return setmetatable({
+    -- See showItem()
+    _item = nil,
     _name = name,
     _shown = nil,
   }, TextItem)
-  -- An item with an empty title still takes space. Hidden and shown back,
-  -- the item keeps its place.
-  inst._item:removeFromMenuBar()
-  return inst
 end
 
 
@@ -248,7 +258,7 @@ function TextItem:show(text)
     self._item:removeFromMenuBar()
   else
     if not self._shown then
-      returnToMenuBar(self)
+      showItem(self)
     end
     self._item:setTitle(hs.styledtext.new(text, {font = titleFont}))
   end
@@ -260,14 +270,15 @@ end
 -- the battery
 function menuitem:new(createRight)
   if createRight then createRight() end
-  -- See GraphItem.new() for the name
+  -- See showItem() for the name
   local battery = hs.menubar.new(true, "battery")
   local inst = {
     _widgets = {},
     _submenu = {},
     _canvas = hs.canvas.new({x = 0, y = 0, w = 1, h = menuHeight}),
     _item = battery,
-    -- Each item is created after the previous one to be placed on its left
+    -- Each item is shown first after the previous one to be placed on its
+    -- left
     _cpuItem = GraphItem.new("cpu"),
     -- Without a notch, see setNetGraphs()
     _inetItem = GraphItem.new("inet"),
@@ -298,8 +309,8 @@ end
 
 function menuitem:_setMenu()
   self._item:setMenu(self._submenu)
-  self._cpuItem._item:setMenu(self._submenu)
-  self._prefixItem._item:setMenu(self._submenu)
+  setItemMenu(self._cpuItem, self._submenu)
+  setItemMenu(self._prefixItem, self._submenu)
 end
 
 
@@ -535,7 +546,7 @@ local function setAnchoredClick(inst, fn)
     local f = inst._item:frame()
     fn({x = f.x + f.w / 2, y = f.y + f.h, screen = hs.mouse.getCurrentScreen()})
   end
-  inst._item:setClickCallback(inst._onClick)
+  if inst._item then inst._item:setClickCallback(inst._onClick) end
 end
 
 

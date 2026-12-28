@@ -110,6 +110,10 @@ or 🔔), then the message notifications and the timer, as before.
 
 - **Items**: each graph and each ear text is a separate menu bar item; a
   text item is hidden while empty.
+- **Order**: macOS puts an item shown back where it was removed, so each
+  item is created on its first show, not on start: created and hidden at
+  once, the items came back in a wrong order, the task icon between the
+  ping graphs, once the graphs on their right got wider.
 - **Same rules**: the texts, ticking and expiry are those of the ears.
 - **Click**: on the text and ping graph items opens the observability
   window at the item, on the tab of the ear that holds them.

@@ -541,7 +541,7 @@ function usage:_render()
     return
   end
   if self._hidden then
-    -- The item is created anew with a default name, see GraphItem.new() of
+    -- The item is created anew with a default name, see showItem() of
     -- menuitem.lua
     self._item:returnToMenuBar()
     self._item:autosaveName("usage")
@@ -743,7 +743,7 @@ end
 -- Separate from usage:start(), so menuitem.lua creates the item where it
 -- is placed
 function usage:createItem()
-  -- See GraphItem.new() of menuitem.lua for the name
+  -- See showItem() of menuitem.lua for the name
   self._item = hs.menubar.new(true, "usage")
 end
 

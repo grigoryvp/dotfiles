@@ -16,6 +16,7 @@ from workflow import (
     credential_args,
     find_cli,
     finish_command,
+    git,
     log,
     progress,
     report,
@@ -100,23 +101,6 @@ def sync() -> str:
     return ", ".join([summary, *warnings])
 
 
-async def git(source: Path, *args: str) -> tuple[bool, str]:
-    proc = await asyncio.create_subprocess_exec(
-        "git",
-        "-C",
-        str(source),
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        # No TTY to answer a prompt, so fail instead of waiting forever.
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )
-    stdout, stderr = await proc.communicate()
-    if proc.returncode != 0:
-        return False, stderr.decode().strip()
-    return True, stdout.decode().strip()
-
-
 # Returns True if pulled, False on failure, None if not a git repo.
 async def pull(source: Path, gh: str | None) -> bool | None:
     ok, toplevel = await git(source, "rev-parse", "--show-toplevel")
@@ -140,7 +124,9 @@ async def pull(source: Path, gh: str | None) -> bool | None:
         report(f"{source.name}: {url} is not on github.com/grigoryvp")
         return False
     progress(f"git pull {source.name}")
-    ok, output = await git(source, *credential_args(gh), "pull", "--ff-only")
+    ok, output = await git(
+        source, *credential_args(gh), "pull", "--ff-only", timeout_sec=None
+    )
     if not ok:
         report(f"{source.name}: git pull failed: {output}")
         return False

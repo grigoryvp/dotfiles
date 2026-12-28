@@ -27,6 +27,12 @@ and paths are in `bookmarks.json`, which `shell-cfg.sh` and `profile.ps1` also
 turn into `cd` commands. Specified in `specs/bookmarks.spec.md`, split into
 plugins the same way as Skill Manager.
 
+## Git Watch
+
+Polls the remotes of the repositories listed in `watch.json` and notifies
+about new commits there. Implemented according to `specs/gw.spec.md` as
+iTerm plugin `iterm/Scripts/AutoLaunch/gw.py`.
+
 ## MCP Gateway
 
 1mcp aggregates MCP servers behind OAuth for all agents. Configured by
@@ -70,11 +76,11 @@ Descriptions of its features are in `hammerspoon/AGENTS.md`.
 # Tests
 
 After changing code of Hammerspoon, iTerm plugins, Wox plugins, OBS template
-or Claude Code hooks, `bookmarks.json` or its use in `shell-cfg.sh` and
-`profile.ps1` run `./test.sh`: tests, ruff and mypy; fix what it
-reports. New logic and changed behavior come with tests; outdated tests are
-updated, not deleted to make them pass. Tests check behavior of the code, not
-of mocks.
+or Claude Code hooks, `watch.json`, `bookmarks.json` or its use in
+`shell-cfg.sh` and `profile.ps1` run `./test.sh`: tests, ruff and mypy; fix
+what it reports. New logic and changed behavior come with tests; outdated
+tests are updated, not deleted to make them pass. Tests check behavior of the
+code, not of mocks.
 
 - Hammerspoon: `hammerspoon/test.lua`, plain Lua with `assert` and a mock
   of the `hs` API, runs the tests of each area from `hammerspoon/tests/`;

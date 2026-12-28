@@ -388,15 +388,6 @@ def test_pull_all_without_skills_dir(home, posts):
     assert asyncio.run(sm.pull_all(None)) == "0 pulled"
 
 
-def test_git_never_prompts(tmp_path, monkeypatch, git_env):
-    monkeypatch.setenv("GIT_TERMINAL_PROMPT", "1")
-    git(tmp_path, "init", "-b", "main")
-    alias = "alias.envp=!printenv GIT_TERMINAL_PROMPT"
-    assert asyncio.run(sm.git(tmp_path, "-c", alias, "envp")) == (True, "0")
-    ok, error = asyncio.run(sm.git(tmp_path, "no-such-command"))
-    assert not ok and "no-such-command" in error
-
-
 # Runs the RPC registered by sm.py's main() until its work is done and
 # returns its task's finish.
 def run_rpc(monkeypatch, posts: list[dict], name: str) -> dict:

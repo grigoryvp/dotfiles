@@ -1,0 +1,4 @@
+{
+  "interval_sec": 60,
+  "watch": ["~/dotfiles", "~/xi"]
+}

@@ -45,8 +45,8 @@ Three independent ones, which don't reference each other.
 - `notify` upserts by `id`, a namespaced string (`iterm.reload.stale`,
   `hammerspoon.stale`); an unchanged one isn't written. `retract` removes it
   when its condition is gone.
-- Sources post their conditions on every check (every minute), so a
-  notification deleted by the user comes back while the condition holds.
+- Sources post their conditions on every check, so a notification deleted by
+  the user comes back while the condition holds.
 
 ## HTTP API
 
@@ -93,7 +93,7 @@ on the system as the main criterion:
 - **iTerm scripts**: `workflow.py` posts through one queue per process, so
   a task's updates keep their order. A user's command is a task; its steps
   and outcome also go to the log, so the log is the full history.
-  Notifications are not logged: they are posted every minute.
+  Notifications are not logged: they are posted on every check.
 - **Wox**: only reads, for `gm status`; its commands run in iTerm scripts,
   which write.
 - **Hammerspoon**: calls `observability.lua` directly.
@@ -101,6 +101,7 @@ on the system as the main criterion:
 ## Sources
 
 - **Stale iTerm scripts**: `reload.py`, see `specs/reload.spec.md`.
+- **New commits in remotes**: `gw.py`, see `specs/gw.spec.md`.
 - **Stale Hammerspoon config**: every minute Hammerspoon compares the
   mtimes of the `*.lua` and `*.html` files it loads and `symbols.csv` with
   the time it loaded and posts `hammerspoon.stale` or retracts it.

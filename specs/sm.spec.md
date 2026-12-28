@@ -23,10 +23,10 @@ scripts and reports to Observability (`specs/observability.spec.md`):
 - **Hammerspoon**: none, SM has no UI yet; a future one goes to
   `hammerspoon/sm.lua`.
 
-Code shared with GM (`run_in_background()`, `run_command()`, `report()`,
-the log) lives in `iterm/Scripts/AutoLaunch/workflow.py`, imported by both
-the way `split.py` is. iTerm also runs it as a script, so
-its `__main__` does nothing.
+Code shared with the other scripts (`run_in_background()`, `run_command()`,
+`report()`, `git()`, the log) lives in
+`iterm/Scripts/AutoLaunch/workflow.py`, imported the way `split.py` is. iTerm
+also runs it as a script, so its `__main__` does nothing.
 
 ## Commands
 

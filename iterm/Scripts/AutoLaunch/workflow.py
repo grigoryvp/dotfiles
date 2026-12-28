@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Shared by the workflow scripts (gm.py, sm.py, reload.py): commands as
-# tasks, the log and notifications in Observability
-# (specs/observability.spec.md), error reporting and background tasks. Each
-# script runs in its own process, so this module's state is per script.
+# Shared by the workflow scripts: commands as tasks, the log and
+# notifications in Observability (specs/observability.spec.md), error
+# reporting, background tasks, running git and other CLIs. Each script runs
+# in its own process, so this module's state is per script.
 import asyncio
 import contextvars
 import http.client
@@ -10,6 +10,7 @@ import json
 import os
 import shlex
 import shutil
+import signal
 import traceback
 import urllib.request
 import uuid
@@ -23,6 +24,7 @@ HAMMERSPOON_URL = "http://localhost:2020"
 # Observability isn't fault tolerant: a lost write is fine, a slow one would
 # hold the writes queued after it.
 POST_TIMEOUT_SEC = 1
+GIT_TIMEOUT_SEC = 30
 
 _source = "iterm"
 _queue: asyncio.Queue[dict] | None = None
@@ -208,6 +210,35 @@ async def run_cli(*args: str, env: dict[str, str] | None = None) -> str | None:
         report(f"{Path(args[0]).name} failed: {output}")
         return None
     return stdout.decode()
+
+
+# Unlike run_cli() leaves errors to the caller: returns whether git succeeded
+# and its output or error. A killed git may leave its locks behind, so
+# commands that write need timeout_sec=None.
+async def git(
+    repo: Path, *args: str, timeout_sec: float | None = GIT_TIMEOUT_SEC
+) -> tuple[bool, str]:
+    proc = await asyncio.create_subprocess_exec(
+        "git",
+        "-C",
+        str(repo),
+        *args,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        # No TTY to answer a prompt, so fail instead of waiting forever.
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        # For killpg() below.
+        start_new_session=True,
+    )
+    try:
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout_sec)
+    except TimeoutError:
+        # With its ssh, which would live on.
+        os.killpg(proc.pid, signal.SIGKILL)
+        return False, f"no answer in {timeout_sec} s"
+    if proc.returncode != 0:
+        return False, stderr.decode().strip()
+    return True, stdout.decode().strip()
 
 
 # Plain git doesn't see the CLI's credentials for https remotes, so pass the

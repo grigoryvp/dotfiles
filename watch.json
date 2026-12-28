@@ -2,6 +2,9 @@
   "interval_sec": 60,
   "watch": [
     "~/dotfiles",
-    "~/xi"
+    "~/xi",
+    "~/skills/private-skills",
+    "~/skills/public-skills",
+    "~/tools"
   ]
 }

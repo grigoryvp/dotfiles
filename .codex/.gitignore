@@ -13,7 +13,7 @@
 /auth.json.lock
 /auth.lock
 /cache/
-/computer-use/
+/computer-use
 /db-backups/
 /dictation-history/
 /editor/
@@ -25,7 +25,7 @@
 /node_repl/
 /packages/
 /pets/
-/plugins/
+/plugins
 /rollout-migrations/
 /session_index.jsonl
 /session_index.jsonl.lock
@@ -51,4 +51,4 @@
 # Symlink to ~/.claude, tracked there.
 /prompts
 # Codex system skills.
-/skills/
+/skills

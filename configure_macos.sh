@@ -2065,19 +2065,21 @@ configure() {
     printf '{\n  "model": "opus",\n  "effortLevel": "medium"\n}\n' \
       > ~/.claude/settings.local.json
   fi
-  # Before merging ~/.codex, so that its own prompts and AGENTS.md conflict with
-  # the links and go to the backup
-  rm -f ~/dotfiles/.codex/prompts
-  ln -fs ~/dotfiles/.claude/commands ~/dotfiles/.codex/prompts
-  ln -fs ~/dotfiles/.claude/CLAUDE.md ~/dotfiles/.codex/AGENTS.md
-  _link_dir ~/dotfiles/.codex ~/.codex
-  # Codex refuses to run tools with a symlinked home as a writable root unless
-  # opted out by a top-level key in "$CODEX_HOME/config.toml"
-  cfg=~/.codex/config.toml
-  if ! grep -q '^allow_symlinked_codex_home' "$cfg" 2>/dev/null; then
-    { echo 'allow_symlinked_codex_home = true'; cat "$cfg" 2>/dev/null; } \
-      > "$cfg.new" && chmod 600 "$cfg.new" && mv "$cfg.new" "$cfg"
+  # Seatbelt rejects a symlink in the writable visualizations path.
+  if [ -L ~/.codex ]; then
+    echo "Migrate ~/.codex to a real directory before setup" >&2
+    exit 1
   fi
+  mkdir -p ~/.codex
+  _link_dir ~/dotfiles/.claude/commands ~/.codex/prompts
+  for file in ~/.codex/AGENTS.md ~/.codex/user-config.toml; do
+    if [ -e "$file" ] && ! [ -L "$file" ]; then
+      mv "$file" "$file.backup-$(date +%Y%m%d%H%M%S)" || exit 1
+    fi
+  done
+  ln -fs ~/dotfiles/.claude/CLAUDE.md ~/.codex/AGENTS.md
+  _link_dir ~/dotfiles/.codex/rules ~/.codex/rules
+  ln -fs ~/dotfiles/.codex/user-config.toml ~/.codex/user-config.toml
   sudo mkdir -p /etc/codex
   sudo ln -fs ~/dotfiles/.codex/user-config.toml /etc/codex/config.toml
   # Codex keeps its system skills in ~/.codex/skills and reads user ones from

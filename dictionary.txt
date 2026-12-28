@@ -1311,6 +1311,7 @@ Nuxt
 nuxtjs
 nvfp4
 nvm
+NVPCF
 Nygaard
 OCC
 OCI
@@ -1866,6 +1867,7 @@ tcpdump
 TDP
 techdocs
 techempower
+Tecrod
 Telegem
 Telemost
 templatelib
@@ -1978,6 +1980,7 @@ ug
 Uhtred
 UID
 ujson
+Ulaman
 ulonglong
 ultracode
 ultrathink
@@ -2921,5 +2924,4 @@ zx
 ЭЦП
 юнит
 юнитов
-Tecrod
-Ulaman
+Quipolatl

@@ -76,7 +76,8 @@ async def poll(last_ok: dict[str, float]) -> float:
         config = json.loads(CONFIG_PATH.read_text())
         # A zero would poll without a pause.
         interval = max(1, config.get("interval_sec", DEFAULT_INTERVAL_SEC))
-        paths = config["watch"]
+        # A repo that isn't cloned on this computer.
+        paths = [p for p in config["watch"] if Path(p).expanduser().exists()]
         for path in last_ok.keys() - paths:
             del last_ok[path]
             retract(new_id(path))

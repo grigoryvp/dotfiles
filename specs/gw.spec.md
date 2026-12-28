@@ -22,9 +22,13 @@ Observability (`specs/observability.spec.md`); no Wox commands yet.
   price: the commits aren't here, so they can't be counted or listed.
 - **One notification per repository**, which a failed check leaves as it is:
   Hammerspoon keeps it, so GW doesn't have to remember it over restarts.
+- **A missing directory** is skipped without an error: `watch.json` is
+  shared by the computers, and a repository may be cloned on some of
+  them only. Its notification, if any, goes away.
 - **Failures** share one more notification. A broken `watch.json` and a
-  wrong path are shown at once, since waiting doesn't help. The rest only
-  after 30 minutes without a successful check, not counting sleep: a laptop
+  wrong path, a directory that isn't a repository, are shown at once,
+  since waiting doesn't help. The rest only after 30 minutes without a
+  successful check, not counting sleep: a laptop
   is often offline and a rebase detaches `HEAD`, but a revoked key or a
   branch without an upstream must not pass for "nothing new". They don't go
   to the log: at a check a minute they would bury the history of the user's

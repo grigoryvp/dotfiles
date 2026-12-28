@@ -1,5 +1,6 @@
 import asyncio
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -108,18 +109,34 @@ def test_failure_is_shown_if_it_lasts(home, posts, repo, args, error):
     assert poll(posts, {}) == [NO_FAILURES]
 
 
-def test_wrong_path_is_shown_until_removed(home, posts):
+def test_missing_dir_is_skipped(home, posts):
     last_ok: dict[str, float] = {}
     watch("~/missing", "~/work")
+    assert poll(posts, last_ok) == [CURRENT, NO_FAILURES]
+    assert last_ok.keys() == {"~/work"}
+
+
+def test_wrong_path_is_shown_until_removed(home, posts):
+    last_ok: dict[str, float] = {}
+    (home / "plain").mkdir()
+    watch("~/plain", "~/work")
     # A wrong entry doesn't stop the others.
     [work, failed] = poll(posts, last_ok)
     assert work == CURRENT
     assert failed["id"] == gw.FAILED
-    assert failed["text"].startswith("Can't check ~/missing: fatal: cannot change to")
+    assert failed["text"].startswith("Can't check ~/plain: fatal: not a git repo")
     watch("~/work")
     # It may have news from before it was moved.
-    removed = {"command": "retract", "id": "iterm.gw.new.~/missing"}
+    removed = {"command": "retract", "id": "iterm.gw.new.~/plain"}
     assert poll(posts, last_ok) == [removed, CURRENT, NO_FAILURES]
+
+
+def test_deleted_repo_news_is_retracted(home, posts):
+    last_ok: dict[str, float] = {}
+    push(home)
+    assert poll(posts, last_ok) == [NEWS, NO_FAILURES]
+    shutil.rmtree(home / "work")
+    assert poll(posts, last_ok) == [CURRENT, NO_FAILURES]
 
 
 @pytest.mark.parametrize(

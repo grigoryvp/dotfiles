@@ -92,6 +92,10 @@ ALLOW = [
 EOF""",
     "echo '{}' | glab api projects/1/pipeline --input -",
     "yq -o=json '.a' x.yaml",
+    # the ssh config, unlike the keys next to it
+    "cat ~/.ssh/config",
+    'grep -i host "$HOME/.ssh/config" 2>/dev/null | head -5',
+    "sed -n '1,10p' ~/.ssh/config; git status",
 ]
 
 ASK = [
@@ -103,6 +107,19 @@ ASK = [
     "ls ~/.s*",
     "ls ~/.ss?",
     "d=.ssh; cat ~/$d/id",
+    "cat ~/.ssh/config ~/.ssh/id_ed25519",
+    "cat ~/.ssh/config*",
+    "cat ~/.ssh/config/../id_ed25519",
+    "cat ~/.ssh/config.d/x",
+    "cd ~/.ssh && cat config",
+    "p=~/.ssh/config; cat ${p%config}id_ed25519",
+    "for p in ~/.ssh/config; do cat ${p%config}id_ed25519; done",
+    # the ssh config can name commands to run
+    "echo x > ~/.ssh/config",
+    "cat x >> ~/.ssh/config",
+    "sed -i '' s/a/b/ ~/.ssh/config",
+    "cp x ~/.ssh/config",
+    "rm ~/.ssh/config",
     # glab api writes or uploads
     "glab api -X POST projects/1/jobs/2/retry/x",
     "glab api -X POST projects/1/jobs/2/play/x",
@@ -194,6 +211,7 @@ RULES = [
     "curl https://example.com",
     "python3 script.py",
     "git push",
+    "cat ~/.ssh/config; ssh-add -l",
     "glab mr create",
     "glab api --input - projects/1/pipeline < body.json",
     "rm ~/file",

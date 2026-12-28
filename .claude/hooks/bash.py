@@ -98,6 +98,14 @@ def mentions_sensitive_dir(source: str) -> bool:
     return False
 
 
+# Holds no secrets, unlike the rest of the dir. Only the exact path: a glob or
+# a variable could reach the keys.
+SSH_CONFIG = re.compile(
+    rf"([\"']?)(?:~|\$HOME|\$\{{HOME\}}|{re.escape(str(Path.home()))})/\.ssh/config\1"
+)
+SSH_CONFIG_READERS = {"awk", "cat", "grep", "head", "ls", "sed", "tail", "wc"}
+
+
 INTERPRETER = re.compile(r"python[\d.]*|sh|bash|zsh|dash|node|ruby|perl|osascript")
 # Options of "uv run" followed by a separate value, to find the program
 UV_RUN_VALUE_OPTIONS = {
@@ -615,6 +623,25 @@ def walk_ast(node, source: bytes, state: State, decisions: list[Decision]):
         walk_ast(child, source, state, decisions)
 
 
+def hide_ssh_config_reads(node, source: bytes, state: State) -> bytes:
+    """The source with the config's path blanked where a reader takes it."""
+    if node.type == "command":
+        cmd, *args = [node_text(v, source) for v in node.children]
+        if (
+            cmd in SSH_CONFIG_READERS
+            and is_command_allowed([cmd, *args], state) is True
+        ):
+            for child in node.children[1:]:
+                if SSH_CONFIG.fullmatch(node_text(child, source)):
+                    blank = b" " * (child.end_byte - child.start_byte)
+                    source = (
+                        source[: child.start_byte] + blank + source[child.end_byte :]
+                    )
+    for child in node.children:
+        source = hide_ssh_config_reads(child, source, state)
+    return source
+
+
 parser = Parser(Language(tsbash.language()))
 
 
@@ -623,8 +650,9 @@ def decide(command: str, state: State | None = None) -> Decision:
     state = state or State()
     source = command.encode("utf-8")
     decisions: list[Decision] = []
-    walk_ast(parser.parse(source).root_node, source, state, decisions)
-    if mentions_sensitive_dir(command):
+    root = parser.parse(source).root_node
+    walk_ast(root, source, state, decisions)
+    if mentions_sensitive_dir(hide_ssh_config_reads(root, source, state).decode()):
         decisions.append(AskAlways("access to a sensitive dir", state))
     if all(decisions):
         return True

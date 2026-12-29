@@ -51,6 +51,7 @@ from wox_plugin import (
 
 # Wox runs the plugin without its directory on sys.path.
 sys.path.append(str(Path(__file__).parent))
+from shared.commands import match_commands
 from shared.iterm_rpc import invoke_iterm
 
 ICON = WoxImage.new_emoji("🌳")
@@ -155,37 +156,29 @@ class GitManager:
         self.api = params.api
 
     async def query(self, ctx: Context, query: Query) -> QueryResponse:
+        search = query.search.strip()
         if query.command == "status":
             results = await self.status(query)
-        elif query.command == "new":
-            results = [self.rpc_result("new", "Open the project picker")]
         elif query.command == "create":
-            results = self.create_results(query.search.strip())
+            results = self.create_results(search)
         elif query.command == "fetch":
-            results = [self.fetch_result(query.search.strip())]
-        elif query.command == "go":
-            results = [self.rpc_result("go", "Open the worktree picker")]
-        elif query.command == "sync":
-            results = [self.rpc_result("sync", "Open tabs for worktrees without one")]
-        elif query.command == "rm":
-            results = [self.rpc_result("rm", "Open the worktree picker")]
-        elif query.command == "merge":
-            results = [self.rpc_result("merge", "Open the worktree picker")]
-        elif query.command == "mr":
-            results = [self.rpc_result("mr", "Copy the pull or merge request URL")]
-        elif query.command == "origin":
-            results = [self.rpc_result("origin", "Copy the repo's browser URL")]
-        elif query.command == "archive":
-            results = [self.rpc_result("archive", "Open the project picker")]
-        elif query.command == "refresh":
-            results = [
-                self.rpc_result("refresh", "Fetch projects from GitHub and GitLab")
-            ]
+            results = [self.fetch_result(search)]
         else:
-            results = [self.command_result(query, name) for name in COMMANDS]
+            # Wox sets the command only after a space, until then it's in the
+            # search.
+            names = match_commands(COMMANDS, query.command or search)
+            results = [self.command_result(query, name) for name in names]
         return QueryResponse(results=results)
 
     def command_result(self, query: Query, name: str) -> Result:
+        # Need a name and more rows, so Enter completes the command first.
+        if name in ("create", "status"):
+            return self.complete_result(query, name)
+        if name == "fetch":
+            return self.fetch_result("")
+        return self.rpc_result(name)
+
+    def complete_result(self, query: Query, name: str) -> Result:
         async def complete(ctx: Context, _: ActionContext) -> None:
             await self.api.change_query(
                 ctx,
@@ -209,7 +202,7 @@ class GitManager:
         )
 
     # Commands that only call gm_<name>() in iterm/Scripts/AutoLaunch/gm.py.
-    def rpc_result(self, name: str, sub_title: str) -> Result:
+    def rpc_result(self, name: str) -> Result:
         async def run(ctx: Context, _: ActionContext) -> None:
             error = await invoke_iterm(f"gm_{name}()")
             if error:
@@ -217,7 +210,7 @@ class GitManager:
 
         return Result(
             title=f"gm {name}",
-            sub_title=sub_title,
+            sub_title=COMMANDS[name],
             icon=ICON,
             actions=[ResultAction(name="Open", action=run)],
         )

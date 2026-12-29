@@ -53,9 +53,11 @@ with first-class access to tabs and sessions.
   (file mtime), project count per host, observability state and the last 5
   failed GM tasks (`observability_read`, see `specs/observability.spec.md`).
 
-`gm` with no command lists the commands; selecting one changes the query to
-`gm <command> `. Wox also suggests commands itself from the `Commands`
-metadata, and its Indicator plugin finds GM by keyword, name or command.
+`gm` lists the commands matching the typed text and Enter runs the selected
+one, by default the first. `create` and `status` change the query to
+`gm <command> ` instead: they need a name and show more rows. Wox also
+suggests commands itself from the `Commands` metadata, and its Indicator
+plugin finds GM by keyword, name or command.
 
 ## Call chain
 

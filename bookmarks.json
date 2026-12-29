@@ -3,5 +3,6 @@
   "cdc": {"tab": "config", "path": "~/dotfiles"},
   "cds": {"tab": "skills", "path": "~/skills"},
   "cdg": {"tab": "git", "path": "~/git"},
-  "cdt": {"tab": "tools", "path": "~/tools"}
+  "cdt": {"tab": "tools", "path": "~/tools"},
+  "cdp": {"tab": "poe", "path": "~/poe"}
 }

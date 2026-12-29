@@ -73,6 +73,13 @@ installed by `configure_macos.sh` and `configure_linux.sh`.
 
 Descriptions of its features are in `hammerspoon/AGENTS.md`.
 
+# Wox plugins
+
+Wox doesn't filter plugin results: every plugin filters them by the typed
+text itself, with `wox/plugins/single-file/shared/commands.py`. Each result
+runs its command right away, so Enter runs the first one in the list; only a
+command that needs an argument or shows more results completes the query.
+
 # Tests
 
 After changing code of Hammerspoon, iTerm plugins, Wox plugins, OBS template

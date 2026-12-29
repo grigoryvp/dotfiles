@@ -62,6 +62,13 @@ def test_bookmarks_lists_all(run_query):
     assert [r.title for r in results] == ["cdg"]
 
 
+def test_exact_name_hides_longer_ones(run_query):
+    config = BOOKMARKS | {"cdgo": {"tab": "go", "path": "~/go"}}
+    bookmarks.CONFIG_PATH.write_text(json.dumps(config))
+    results, _ = run_query(bookmarks, "bookmarks", search="cdg")
+    assert [r.title for r in results] == ["cdg"]
+
+
 def test_list_syncs_keywords(run_query, wox):
     wox.runtime = ["cdc", "old"]
     # Wox still routes the removed command here.

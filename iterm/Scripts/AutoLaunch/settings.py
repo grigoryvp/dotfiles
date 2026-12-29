@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import iterm2
 from iterm2 import PreferenceKey as Key
@@ -53,7 +54,10 @@ COMMENT = iterm2.Color(0x6B, 0x82, 0x99)
 SEPARATOR_SLOT = "custom.separator"
 # PostScript name of "JetBrainsMono Nerd Font Mono", as iTerm2 stores it.
 FONT = "JetBrainsMonoNFM-Regular 15"
-INITIAL_DIRECTORY = iterm2.InitialWorkingDirectory.INITIAL_WORKING_DIRECTORY_RECYCLE
+# Per window, tab and split, see "AWDS" in PROFILE_KEYS.
+INITIAL_DIRECTORY = iterm2.InitialWorkingDirectory.INITIAL_WORKING_DIRECTORY_ADVANCED
+CUSTOM = iterm2.InitialWorkingDirectory.INITIAL_WORKING_DIRECTORY_CUSTOM
+RECYCLE = iterm2.InitialWorkingDirectory.INITIAL_WORKING_DIRECTORY_RECYCLE
 PROFILE_FLAGS = {
     # On by default in new profiles; then iTerm2 reads the "(Dark)" and
     # "(Light)" color keys and ignores the ones apply_colors() writes.
@@ -71,6 +75,11 @@ PROFILE_FLAGS = {
 }
 # Raw profile keys the iterm2 module has no working accessors for.
 PROFILE_KEYS = {
+    # The window iTerm starts with; startup.py names its tab.
+    "AWDS Window Option": CUSTOM.value,
+    "AWDS Window Directory": str(Path.home() / "Documents"),
+    "AWDS Tab Option": RECYCLE.value,
+    "AWDS Pane Option": RECYCLE.value,
     # async_set_cursor_type() passes the enum to json.dumps() and raises.
     "Cursor Type": iterm2.CursorType.CURSOR_TYPE_VERTICAL.value,
     "Cursor Smooth Blink": True,

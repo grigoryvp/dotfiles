@@ -68,7 +68,28 @@ def test_fetch_escapes_url(run_query):
 def test_no_command_lists_commands(run_query):
     results, invoked = run_query(gm, "gm")
     assert [r.title for r in results] == [f"gm {name}" for name in gm.COMMANDS]
-    assert invoked == []
+    selects = [r.title for r in results if r.actions[0].name == "Select"]
+    assert selects == ["gm create", "gm status"]
+    assert len(invoked) == len(results) - len(selects)
+
+
+def test_typed_name_filters_commands(run_query):
+    # Enter runs the first one, with no space after the name.
+    results, invoked = run_query(gm, "gm", search="m")
+    assert [r.title for r in results] == ["gm merge", "gm mr"]
+    assert invoked == ["gm_merge()", "gm_mr()"]
+    for search in ["fe", "fetch"]:
+        results, invoked = run_query(gm, "gm", search=search)
+        assert [r.title for r in results] == ["gm fetch"]
+        assert invoked == ["gm_fetch_pick()"]
+    assert run_query(gm, "gm", search="nope") == ([], [])
+
+
+def test_create_and_status_complete_first(run_query):
+    for search in ["cr", "create", "st", "status"]:
+        results, invoked = run_query(gm, "gm", search=search)
+        assert [r.actions[0].name for r in results] == ["Select"], search
+        assert invoked == []
 
 
 def test_observability_status():
@@ -131,9 +152,9 @@ def test_select_command_changes_query(run_query, monkeypatch):
         gm.plugin, "api", SimpleNamespace(change_query=change_query), raising=False
     )
     results, _ = run_query(gm, "gm")
-    [merge] = [r for r in results if r.title == "gm merge"]
-    asyncio.run(merge.actions[0].action(None, None))
-    assert changed == ["gm merge "]
+    [create] = [r for r in results if r.title == "gm create"]
+    asyncio.run(create.actions[0].action(None, None))
+    assert changed == ["gm create "]
 
 
 ITERM_GM = Path(__file__).parents[2] / "iterm" / "Scripts" / "AutoLaunch" / "gm.py"

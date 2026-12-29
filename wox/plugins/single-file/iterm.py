@@ -22,12 +22,10 @@ from pathlib import Path
 
 from wox_plugin import (
     ActionContext,
-    ChangeQueryParam,
     Context,
     PluginInitParams,
     Query,
     QueryResponse,
-    QueryType,
     Result,
     ResultAction,
     WoxImage,
@@ -35,6 +33,7 @@ from wox_plugin import (
 
 # Wox runs the plugin without its directory on sys.path.
 sys.path.append(str(Path(__file__).parent))
+from shared.commands import match_commands
 from shared.iterm_rpc import invoke_iterm
 
 ICON = WoxImage.new_emoji("🖥️")
@@ -48,34 +47,9 @@ class ITerm:
         self.api = params.api
 
     async def query(self, ctx: Context, query: Query) -> QueryResponse:
-        if query.command in COMMANDS:
-            results = [self.rpc_result(query.command)]
-        else:
-            results = [self.command_result(query, name) for name in COMMANDS]
-        return QueryResponse(results=results)
-
-    def command_result(self, query: Query, name: str) -> Result:
-        async def complete(ctx: Context, _: ActionContext) -> None:
-            await self.api.change_query(
-                ctx,
-                ChangeQueryParam(
-                    query_type=QueryType.INPUT,
-                    query_text=f"{query.trigger_keyword} {name} ",
-                ),
-            )
-
-        return Result(
-            title=f"iterm {name}",
-            sub_title=COMMANDS[name],
-            icon=ICON,
-            actions=[
-                ResultAction(
-                    name="Select",
-                    action=complete,
-                    prevent_hide_after_action=True,
-                )
-            ],
-        )
+        # Wox sets the command only after a space, until then it's in the search.
+        names = match_commands(COMMANDS, query.command or query.search)
+        return QueryResponse(results=[self.rpc_result(name) for name in names])
 
     # Calls iterm_<name>() in iterm/Scripts/AutoLaunch/reload.py.
     def rpc_result(self, name: str) -> Result:

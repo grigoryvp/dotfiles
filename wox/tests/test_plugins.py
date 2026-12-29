@@ -25,7 +25,19 @@ def test_no_command_lists_commands(run_query):
         results, invoked = run_query(module, keyword)
         titles = [r.title for r in results]
         assert titles == [f"{keyword} {name}" for name in module.COMMANDS]
-        assert invoked == []
+        assert invoked == [f"{keyword}_{name}()" for name in module.COMMANDS]
+
+
+def test_typed_name_filters_commands(run_query):
+    for module, keyword, search, name in [
+        (sm, "sm", "pu", "pull"),
+        (sm, "sm", "SYNC", "sync"),
+        (iterm, "iterm", "rel", "reload"),
+    ]:
+        results, invoked = run_query(module, keyword, search=search)
+        assert [r.title for r in results] == [f"{keyword} {name}"]
+        assert invoked == [f"{keyword}_{name}()"]
+        assert run_query(module, keyword, search="nope") == ([], [])
 
 
 def test_metadata_lists_commands():

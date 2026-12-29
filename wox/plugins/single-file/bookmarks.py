@@ -34,6 +34,7 @@ from wox_plugin import (
 
 # Wox runs the plugin without its directory on sys.path.
 sys.path.append(str(Path(__file__).parent))
+from shared.commands import match_commands
 from shared.iterm_rpc import invoke_iterm
 
 ICON = WoxImage.new_emoji("🔖")
@@ -52,8 +53,7 @@ class Bookmarks:
         else:
             # "bookmarks", or a command removed from the config.
             await self.sync_keywords(ctx, list(bookmarks))
-            search = query.search.strip()
-            commands = [c for c in bookmarks if c.startswith(search)]
+            commands = match_commands(bookmarks, query.search)
         return QueryResponse(results=[self.result(c, bookmarks[c]) for c in commands])
 
     # Wox keeps the registered keywords across restarts.

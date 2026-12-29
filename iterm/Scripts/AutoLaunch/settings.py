@@ -75,7 +75,7 @@ PROFILE_FLAGS = {
 }
 # Raw profile keys the iterm2 module has no working accessors for.
 PROFILE_KEYS = {
-    # The window iTerm starts with; startup.py names its tab.
+    # A new window, also the one iTerm starts with; startup.py names its tab.
     "AWDS Window Option": CUSTOM.value,
     "AWDS Window Directory": str(Path.home() / "Documents"),
     "AWDS Tab Option": RECYCLE.value,

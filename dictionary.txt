@@ -937,6 +937,7 @@ keepassxc
 keepcoder
 Kesus
 Keth
+keyd
 keygen
 keylayout
 keymap
@@ -1169,6 +1170,7 @@ mkv
 MLO
 MLX
 mmd
+MMDD
 MMU
 mobiledev
 mochajs
@@ -2928,4 +2930,3 @@ zx
 ЭЦП
 юнит
 юнитов
-MMDD

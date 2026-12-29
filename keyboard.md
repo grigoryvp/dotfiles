@@ -193,11 +193,11 @@ Modifiers: `m1` is Caps Lock, `m2` is Left Cmd, `m3` is Right Cmd.
 
   ### m1+m2+[
 
-  Switches to another window of the current app (Cmd+\`).
+  Switches to the previous window of the current app (Shift+Cmd+\`).
 
   ### m1+m2+]
 
-  Switches to another window of the current app (Cmd+\`), same as `m1+m2+[`.
+  Switches to the next window of the current app (Cmd+\`).
 
   ### m1+2
 
@@ -423,49 +423,21 @@ Modifiers: `m1` is Caps Lock, `m2` is Left Cmd, `m3` is Right Cmd.
 
   Sends Cmd+2.
 
-  ### Ctrl+2
-
-  Sends Cmd+2; requires Right Ctrl (held Enter).
-
-  ### m2+m3+2
-
-  Sends Cmd+2, intended for Preview.
-
-  ### m2+m3+3
-
-  Sends Cmd+3, intended for Preview.
-
   ### m3+3
 
   Sends Cmd+3.
-
-  ### Ctrl+3
-
-  Sends Cmd+3; requires Right Ctrl (held Enter).
 
   ### m3+4
 
   Sends Cmd+4.
 
-  ### Ctrl+4
-
-  Sends Cmd+4; requires Right Ctrl (held Enter).
-
   ### m3+5
 
   Sends Cmd+5.
 
-  ### Ctrl+5
-
-  Sends Cmd+5; requires Right Ctrl (held Enter).
-
   ### m3+6
 
   Sends Cmd+6.
-
-  ### Ctrl+6
-
-  Sends Cmd+6; requires Right Ctrl (held Enter).
 
   ### m3+7
 

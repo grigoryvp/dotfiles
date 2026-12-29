@@ -6,6 +6,13 @@ that are not observable from code.
 
 For iTerm plugins we write Python 3.12 code.
 
+## Key remap
+
+Implemented via Karabiner on macOS (main implementation), AutoHotkey
+on Windows (tries to catch-up) and keyd under Linux. Remap is documented
+as `keyboard.md`, this file should be kept in sync with the actual
+implementations.
+
 ## Git Manager
 
 Provides fast switching between worktrees. Implemented according to

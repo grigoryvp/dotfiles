@@ -792,7 +792,7 @@
                                 "to": [
                                     {
                                         "key_code": "grave_accent_and_tilde",
-                                        "modifiers": ["left_command"]
+                                        "modifiers": ["left_command", "left_shift"]
                                     }
                                 ],
                                 "type": "basic"
@@ -815,7 +815,7 @@
                                         "value": 0
                                     }
                                 ],
-                                "description": "m1-m2-close-bracket for previous app window",
+                                "description": "m1-m2-close-bracket for next app window",
                                 "from": { "key_code": "close_bracket" },
                                 "to": [
                                     {
@@ -4060,112 +4060,6 @@
                                 "to": [
                                     {
                                         "key_code": "k",
-                                        "modifiers": ["right_command"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "description": "control-2 => command-2 for mac-win consistency",
-                                "from": {
-                                    "key_code": "2",
-                                    "modifiers": { "mandatory": ["right_control"] }
-                                },
-                                "to": [
-                                    {
-                                        "key_code": "2",
-                                        "modifiers": ["right_command"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "conditions": [
-                                    {
-                                        "name": "_m2",
-                                        "type": "variable_if",
-                                        "value": 1
-                                    }
-                                ],
-                                "description": "m2-2 => command-2 for Preview app",
-                                "from": { "key_code": "2" },
-                                "to": [
-                                    {
-                                        "key_code": "2",
-                                        "modifiers": ["right_command"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "description": "control-3 => command-3 for mac-win consistency",
-                                "from": {
-                                    "key_code": "3",
-                                    "modifiers": { "mandatory": ["right_control"] }
-                                },
-                                "to": [
-                                    {
-                                        "key_code": "3",
-                                        "modifiers": ["right_command"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "conditions": [
-                                    {
-                                        "name": "_m2",
-                                        "type": "variable_if",
-                                        "value": 1
-                                    }
-                                ],
-                                "description": "m2-3 => command-3 for Preview app",
-                                "from": { "key_code": "3" },
-                                "to": [
-                                    {
-                                        "key_code": "3",
-                                        "modifiers": ["right_command"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "description": "control-4 => command-4 for mac-win consistency",
-                                "from": {
-                                    "key_code": "4",
-                                    "modifiers": { "mandatory": ["right_control"] }
-                                },
-                                "to": [
-                                    {
-                                        "key_code": "4",
-                                        "modifiers": ["right_command"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "description": "control-5 => command-5 for mac-win consistency",
-                                "from": {
-                                    "key_code": "5",
-                                    "modifiers": { "mandatory": ["right_control"] }
-                                },
-                                "to": [
-                                    {
-                                        "key_code": "5",
-                                        "modifiers": ["right_command"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "description": "control-6 => command-6 for mac-win consistency",
-                                "from": {
-                                    "key_code": "6",
-                                    "modifiers": { "mandatory": ["right_control"] }
-                                },
-                                "to": [
-                                    {
-                                        "key_code": "6",
                                         "modifiers": ["right_command"]
                                     }
                                 ],

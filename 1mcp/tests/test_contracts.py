@@ -6,6 +6,7 @@ import plistlib
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -191,11 +192,13 @@ def test_launch_agent() -> None:
     assert "ln -fs ~/dotfiles/1mcp/mcp.json ~/.config/1mcp/mcp.json" in CONFIGURE
 
 
-def test_readme_clients_use_launch_agent_port() -> None:
+def test_clients_use_launch_agent_port() -> None:
     agent, _ = launch_agent()
     args = agent["ProgramArguments"][2:]
     port = flag_values(args, switches=SWITCHES)["--port"]
     readme = (REPO / "README.md").read_text()
     urls = re.findall(r"mcp add .*1mcp.*?(http://\S+)", readme)
-    assert len(urls) == 3
+    assert len(urls) == 2
+    codex = tomllib.loads((REPO / ".codex" / "user-config.toml").read_text())
+    urls.append(codex["mcp_servers"]["1mcp"]["url"])
     assert set(urls) == {f"http://127.0.0.1:{port}/mcp"}

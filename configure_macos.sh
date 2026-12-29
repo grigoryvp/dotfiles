@@ -2071,6 +2071,12 @@ configure() {
     exit 1
   fi
   mkdir -p ~/.codex
+  # Keep hooks in the user layer so Codex requires review via /hooks.
+  if [ ! -e ~/.codex/hooks.json ] && [ ! -L ~/.codex/hooks.json ]; then
+    ln -s ~/dotfiles/agents/hooks/codex.json ~/.codex/hooks.json || exit 1
+  elif [ "$(readlink ~/.codex/hooks.json)" != "$HOME/dotfiles/agents/hooks/codex.json" ]; then
+    echo "Merge ~/dotfiles/agents/hooks/codex.json into existing ~/.codex/hooks.json" >&2
+  fi
   _link_dir ~/dotfiles/.claude/commands ~/.codex/prompts
   for file in ~/.codex/AGENTS.md ~/.codex/user-config.toml; do
     if [ -e "$file" ] && ! [ -L "$file" ]; then

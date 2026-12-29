@@ -127,6 +127,21 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/grigoryvp/dotfiles/HEAD/co
 # * iTunes/Preferences/Devices/Prevent from syncing automatically
 ```
 
+## Agent hooks
+
+Claude Code and Codex share `agents/hooks/bash.py`. Claude Code can ask
+for confirmation. Codex blocks commands that require confirmation and
+leaves other permitted commands to its usual approval rules.
+
+On macOS, `configure_macos.sh` links `agents/hooks/codex.json` to
+`~/.codex/hooks.json`. Merge the hooks manually if that file already
+exists. Review both commands in Codex with `/hooks` before using them.
+Both clients use `.claude/hooks/notify.py` for permission notifications.
+
+Move any previously imported `.codex/hooks.json` and `.codex/hooks/`
+out of the checkout after checking for local edits. Codex can load both
+project and user hooks in trusted projects.
+
 ## Login agents
 
 MCP servers are reached through the 1mcp gateway set up by

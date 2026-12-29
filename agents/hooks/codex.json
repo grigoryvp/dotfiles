@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd ~ && exec ${HOME}/.claude/hooks/notify.py"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd ~ && exec \"$HOME/dotfiles/agents/hooks/bash.py\" --codex"
+          }
+        ]
+      }
+    ]
+  }
+}

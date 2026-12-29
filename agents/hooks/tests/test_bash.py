@@ -251,9 +251,9 @@ def test_glab_hosts() -> None:
     assert bash.glab_hosts() == {"gitlab.com", "gitlab.example.org"}
 
 
-def run_hook(stdin: str) -> subprocess.CompletedProcess[str]:
+def run_hook(stdin: str, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, bash.__file__],
+        [sys.executable, bash.__file__, *args],
         input=stdin,
         capture_output=True,
         text=True,
@@ -262,9 +262,9 @@ def run_hook(stdin: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def run_command(command: str) -> subprocess.CompletedProcess[str]:
+def run_command(command: str, *args: str) -> subprocess.CompletedProcess[str]:
     request = {"hook_event_name": "PreToolUse", "tool_input": {"command": command}}
-    return run_hook(json.dumps(request))
+    return run_hook(json.dumps(request), *args)
 
 
 def decision_of(result: subprocess.CompletedProcess[str]) -> dict:
@@ -303,3 +303,22 @@ def test_hook_denies() -> None:
 def test_hook_ignores_empty_input() -> None:
     result = run_hook("")
     assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize("command", ["ls", "curl https://example.com"])
+def test_codex_defers_to_client(command: str) -> None:
+    result = run_command(command, "--codex")
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
+def test_codex_blocks_when_confirmation_is_required() -> None:
+    result = run_command("echo .ssh", "--codex")
+    assert (result.returncode, result.stdout) == (2, "")
+    assert "Codex cannot request confirmation" in result.stderr
+    assert "sensitive dir" in result.stderr
+
+
+def test_codex_denies() -> None:
+    result = run_command("cd", "--codex")
+    assert (result.returncode, result.stdout) == (2, "")
+    assert "Not allowed" in result.stderr

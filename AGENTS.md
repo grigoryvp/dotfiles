@@ -90,7 +90,7 @@ command that needs an argument or shows more results completes the query.
 # Tests
 
 After changing code of Hammerspoon, iTerm plugins, Wox plugins, OBS template
-or Claude Code hooks, `watch.json`, `bookmarks.json` or its use in
+or agent hooks, `watch.json`, `bookmarks.json` or its use in
 `shell-cfg.sh` and `profile.ps1` run `./test.sh`: tests, ruff and mypy; fix
 what it reports. New logic and changed behavior come with tests; outdated
 tests are updated, not deleted to make them pass. Tests check behavior of the
@@ -105,7 +105,7 @@ code, not of mocks.
   its plugins dir.
 - OBS template: pytest in `obs/tests`, with a fake OBS that reads its config
   on start and writes it on exit.
-- Claude Code hooks: pytest in `.claude/hooks/tests`, cases of commands the
+- agent hooks: pytest in `agents/hooks/tests`, cases of commands the
   Bash hook allows, asks about or denies.
 - Contracts between the parts are tested too: the RPCs that Wox calls exist
   in the iTerm scripts, the commands that iTerm scripts send exist in

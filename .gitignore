@@ -2,3 +2,4 @@ karabiner/automatic_backups/
 karabiner/assets/
 .ruff_cache
 __pycache__/
+/.agents/

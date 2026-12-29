@@ -122,7 +122,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd ~ && exec ${HOME}/.claude/hooks/bash.py"
+            "command": "cd ~ && exec \"$HOME/dotfiles/agents/hooks/bash.py\""
           }
         ]
       }

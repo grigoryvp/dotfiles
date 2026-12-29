@@ -4,9 +4,8 @@
 # ///
 #
 # Debug via:
-# jq -n --arg cmd "$(pbpaste)" \
-#   '{"hook_event_name":"debug","tool_input":{"command":$cmd}}' \
-# | uv run ~/dotfiles/.claude/hooks/bash.py
+# cmd="$(pbpaste)" yq -no=json '{"hook_event_name":"debug","tool_input":{"command":strenv(cmd)}}' \
+# | uv run ~/dotfiles/agents/hooks/bash.py
 
 import builtins
 import fnmatch
@@ -63,7 +62,7 @@ class AskPermission:
 class AskAlways(AskPermission):
     """For destructive or leaking commands. AskPermission leaves the call to
     the harness, so a permission rule like "Bash(sed:*)" allows it; this one
-    asks regardless."""
+    requires confirmation or a denial if the client cannot ask."""
 
     @staticmethod
     def find(decisions):
@@ -670,6 +669,16 @@ def main() -> None:
 
     decision = decide(request["tool_input"]["command"], State(cwd=request.get("cwd")))
     event = request["hook_event_name"]
+    if "--codex" in sys.argv[1:]:
+        # Codex continues the call on unsupported "ask" responses.
+        if isinstance(decision, AskAlways):
+            print(
+                f"Blocked: Codex cannot request confirmation here.\n{decision}",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+        if not isinstance(decision, NotAllowed):
+            return
     if decision is True:
         print(
             json.dumps(

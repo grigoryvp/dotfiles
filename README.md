@@ -142,7 +142,7 @@ security find-generic-password -s 1mcp-admin -a admin -w
 claude mcp add --transport http --scope user 1mcp http://127.0.0.1:3050/mcp
 security find-generic-password -s 1mcp-admin -a admin -w | pbcopy
 claude mcp login 1mcp
-codex mcp add 1mcp --url http://127.0.0.1:3050/mcp
+# configure_macos.sh already registers 1mcp for Codex
 codex mcp login 1mcp
 # Sign in with "/mcp" inside agy
 agy mcp add 1mcp http://127.0.0.1:3050/mcp

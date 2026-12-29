@@ -10,8 +10,8 @@ Status: done, not tested end to end in iTerm and Wox.
 
 Same split as GM (`specs/gm.spec.md`):
 
-- **Wox plugin** (`wox/plugins/single-file/bookmarks.py`): `cdc ` offers its
-  bookmark, `bookmarks ` lists all of them.
+- **Wox plugin** (`wox/plugins/single-file/bookmarks.py`): `cdc` offers its
+  bookmark, so Enter opens it; `bookmarks ` lists all of them.
 - **iTerm script** (`iterm/Scripts/AutoLaunch/bookmarks.py`): RPC
   `bookmarks_go(command)` focuses the bookmark's tab or opens it as `gm go`
   does, with the same splits and `claude` typed. The tab code is shared with
@@ -22,11 +22,13 @@ Same split as GM (`specs/gm.spec.md`):
 
 ## Design
 
-- **Wox keywords** are registered at run time, since the plugin's header
-  can't read the config. Wox keeps them across restarts, but starts the
-  plugin only on a query to it. So after an install and after adding a
-  command `bookmarks ` has to be typed once; it also drops removed commands.
-  Needs Wox 2.5.2: older ones forget the keywords.
+- **Global trigger**: Wox passes a query to the plugin of a keyword only after
+  a space, before it Enter just adds the space. So the plugin has the `*`
+  keyword, gets every query without a keyword and answers only to a full
+  command. New commands work without a restart. Wox asks to allow background
+  running for `*`; without it only `bookmarks ` works.
+- **Old keywords**: earlier versions registered each command as a keyword,
+  which Wox keeps across restarts, so the plugin unregisters them on start.
 - **Marker**: the tab variable `user.bookmark` holds the path, not the
   command, so a renamed command or tab still finds the open tab and a
   changed path opens a new one. An open tab keeps its old title.

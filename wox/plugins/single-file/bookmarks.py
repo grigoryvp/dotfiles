@@ -7,7 +7,7 @@
 #   "Runtime": "Python",
 #   "Description": "iTerm tabs of the directories in bookmarks.json",
 #   "Icon": "emoji:🔖",
-#   "TriggerKeywords": ["bookmarks"],
+#   "TriggerKeywords": ["bookmarks", "*"],
 #   "SupportedOS": ["Macos"]
 # }
 
@@ -25,7 +25,6 @@ from wox_plugin import (
     PluginInitParams,
     Query,
     QueryResponse,
-    RegisterTriggerKeywordOption,
     Result,
     ResultAction,
     UnregisterTriggerKeywordOption,
@@ -40,42 +39,31 @@ from shared.iterm_rpc import invoke_iterm
 ICON = WoxImage.new_emoji("🔖")
 # Resolved, since the Wox data dir is a symlink into dotfiles.
 CONFIG_PATH = Path(__file__).resolve().parents[3] / "bookmarks.json"
+# Above apps and other plugins, whose exact matches score below 200 plus a
+# boost for recent use.
+SCORE = 1000
 
 
 class Bookmarks:
     async def init(self, ctx: Context, params: PluginInitParams) -> None:
         self.api = params.api
+        # Wox keeps the keywords that older versions registered per command and
+        # lists them next to the results. The ones from the header stay.
+        current = await self.api.get_trigger_keywords(ctx, GetTriggerKeywordsOption())
+        for keyword in current.trigger_keywords:
+            await self.api.unregister_trigger_keyword(
+                ctx, UnregisterTriggerKeywordOption(keyword)
+            )
 
     async def query(self, ctx: Context, query: Query) -> QueryResponse:
         bookmarks = json.loads(CONFIG_PATH.read_text())
-        if query.trigger_keyword in bookmarks:
-            commands = [query.trigger_keyword]
-        else:
-            # "bookmarks", or a command removed from the config.
-            await self.sync_keywords(ctx, list(bookmarks))
+        if query.trigger_keyword:
             commands = match_commands(bookmarks, query.search)
+        else:
+            # Any text typed in Wox gets here, so only a full command matches.
+            search = query.search.strip().lower()
+            commands = [c for c in bookmarks if c.lower() == search]
         return QueryResponse(results=[self.result(c, bookmarks[c]) for c in commands])
-
-    # Wox keeps the registered keywords across restarts.
-    async def sync_keywords(self, ctx: Context, commands: list[str]) -> None:
-        result = await self.api.get_trigger_keywords(ctx, GetTriggerKeywordsOption())
-        current = result.trigger_keywords
-        for keyword in current:
-            # Has no effect on the keyword from the header.
-            if keyword not in commands:
-                await self.api.unregister_trigger_keyword(
-                    ctx, UnregisterTriggerKeywordOption(keyword)
-                )
-        for command in commands:
-            if command in current:
-                continue
-            registered = await self.api.register_trigger_keyword(
-                ctx, RegisterTriggerKeywordOption(command)
-            )
-            if not registered.success:
-                await self.api.notify(
-                    ctx, f"bookmarks: {command} is taken by another plugin"
-                )
 
     # Calls bookmarks_go() in iterm/Scripts/AutoLaunch/bookmarks.py.
     def result(self, command: str, bookmark: dict[str, str]) -> Result:
@@ -88,6 +76,7 @@ class Bookmarks:
             title=command,
             sub_title=f"{bookmark['tab']}: {bookmark['path']}",
             icon=ICON,
+            score=SCORE,
             actions=[ResultAction(name="Open", action=run)],
         )
 

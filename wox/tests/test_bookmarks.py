@@ -1,3 +1,4 @@
+import asyncio
 import json
 from types import SimpleNamespace
 
@@ -10,48 +11,39 @@ BOOKMARKS = {
 }
 
 
-# Keeps keywords as Wox does: unregistering the one from the header succeeds
-# without an effect, registering another plugin's one fails.
+# Keeps keywords as Wox does: unregistering one from the header succeeds
+# without an effect.
 class FakeWox:
     def __init__(self) -> None:
         self.runtime: list[str] = []
-        self.taken: list[str] = []
-        self.registered: list[str] = []
-        self.notified: list[str] = []
 
     async def get_trigger_keywords(self, ctx, option):
-        return SimpleNamespace(trigger_keywords=["bookmarks", *self.runtime])
-
-    async def register_trigger_keyword(self, ctx, option):
-        self.registered.append(option.keyword)
-        if option.keyword in self.taken:
-            return SimpleNamespace(success=False)
-        self.runtime.append(option.keyword)
-        return SimpleNamespace(success=True)
+        return SimpleNamespace(trigger_keywords=["bookmarks", "*", *self.runtime])
 
     async def unregister_trigger_keyword(self, ctx, option):
         if option.keyword in self.runtime:
             self.runtime.remove(option.keyword)
         return SimpleNamespace(success=True)
 
-    async def notify(self, ctx, message):
-        self.notified.append(message)
-
 
 @pytest.fixture(autouse=True)
-def wox(tmp_path, monkeypatch) -> FakeWox:
+def config(tmp_path, monkeypatch) -> None:
     path = tmp_path / "bookmarks.json"
     path.write_text(json.dumps(BOOKMARKS))
     monkeypatch.setattr(bookmarks, "CONFIG_PATH", path)
-    api = FakeWox()
-    monkeypatch.setattr(bookmarks.plugin, "api", api, raising=False)
-    return api
 
 
-def test_keyword_opens_its_bookmark(run_query):
-    results, invoked = run_query(bookmarks, "cdg")
-    assert [(r.title, r.sub_title) for r in results] == [("cdg", "git: ~/git")]
-    assert invoked == ['bookmarks_go(command: "cdg")']
+def test_command_opens_its_bookmark(run_query):
+    # Wox sends a query without a known keyword with an empty one.
+    for search in ["cdg", "cdg ", "CDG"]:
+        results, invoked = run_query(bookmarks, "", search=search)
+        assert [(r.title, r.sub_title) for r in results] == [("cdg", "git: ~/git")]
+        assert invoked == ['bookmarks_go(command: "cdg")']
+
+
+def test_other_queries_have_no_results(run_query):
+    for search in ["", " ", "cd", "cdgo", "cdg x", "safari"]:
+        assert run_query(bookmarks, "", search=search) == ([], []), search
 
 
 def test_bookmarks_lists_all(run_query):
@@ -69,19 +61,9 @@ def test_exact_name_hides_longer_ones(run_query):
     assert [r.title for r in results] == ["cdg"]
 
 
-def test_list_syncs_keywords(run_query, wox):
+def test_init_drops_registered_keywords(monkeypatch):
+    wox = FakeWox()
     wox.runtime = ["cdc", "old"]
-    # Wox still routes the removed command here.
-    results, _ = run_query(bookmarks, "old")
-    assert [r.title for r in results] == ["cdc", "cdg"]
-    assert wox.runtime == ["cdc", "cdg"]
-    # Wox saves every registration, so present ones aren't repeated.
-    assert wox.registered == ["cdg"]
-    assert wox.notified == []
-
-
-def test_reports_taken_keyword(run_query, wox):
-    wox.taken = ["cdc"]
-    run_query(bookmarks, "bookmarks")
-    assert wox.runtime == ["cdg"]
-    assert wox.notified == ["bookmarks: cdc is taken by another plugin"]
+    monkeypatch.setattr(bookmarks.plugin, "api", wox, raising=False)
+    asyncio.run(bookmarks.plugin.init(None, SimpleNamespace(api=wox)))
+    assert wox.runtime == []

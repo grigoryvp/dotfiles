@@ -121,6 +121,8 @@ PROFILE_KEYS = {
 # RPCs served by split.py. iTerm's own cmd-d and shift-cmd-d split 50/50.
 HORIZONTAL_SPLIT_FUNCTION = "custom_horizontal_split"
 VERTICAL_SPLIT_FUNCTION = "custom_vertical_split"
+# RPC served by new_tab.py. iTerm's own cmd-t doesn't ask for a title.
+NEW_TAB_FUNCTION = "custom_new_tab"
 
 
 async def get_pref(connection, key: Key | str):
@@ -180,14 +182,14 @@ async def apply_profile(connection):
             await profile._async_simple_set(key, wanted)
 
 
-def make_split_key_bindings():
-    def binding(character, modifiers, function):
+def make_key_bindings():
+    def binding(character, keycode, modifiers, function):
         return iterm2.KeyBinding(
             character=ord(character),
             modifiers=modifiers,
             # Keycode lets iTerm match the physical key in non-Latin layouts
             # when "language-agnostic key bindings" is enabled.
-            keycode=iterm2.Keycode.ANSI_D,
+            keycode=keycode,
             action=iterm2.BindingAction.INVOKE_SCRIPT_FUNCTION,
             param=f"{function}()",
             version=None,
@@ -195,10 +197,19 @@ def make_split_key_bindings():
         )
 
     return [
-        binding("d", [iterm2.Modifier.COMMAND], VERTICAL_SPLIT_FUNCTION),
+        binding(
+            "t", iterm2.Keycode.ANSI_T, [iterm2.Modifier.COMMAND], NEW_TAB_FUNCTION
+        ),
+        binding(
+            "d",
+            iterm2.Keycode.ANSI_D,
+            [iterm2.Modifier.COMMAND],
+            VERTICAL_SPLIT_FUNCTION,
+        ),
         # Shift makes charactersIgnoringModifiers uppercase, so iTerm looks up "D".
         binding(
             "D",
+            iterm2.Keycode.ANSI_D,
             [iterm2.Modifier.SHIFT, iterm2.Modifier.COMMAND],
             HORIZONTAL_SPLIT_FUNCTION,
         ),
@@ -206,8 +217,8 @@ def make_split_key_bindings():
 
 
 async def apply_key_bindings(connection):
-    """Bind cmd-d and shift-cmd-d in Preferences > Keys so new machines need no manual setup."""
-    wanted = make_split_key_bindings()
+    """Bind cmd-t, cmd-d and shift-cmd-d in Preferences > Keys so new machines need no manual setup."""
+    wanted = make_key_bindings()
     # The helper fails to decode the "null" an unset map returns on a fresh install.
     try:
         bindings = await iterm2.async_get_global_key_bindings(connection)

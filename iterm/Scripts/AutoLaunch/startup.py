@@ -25,12 +25,16 @@ async def name_only_tab(connection: iterm2.Connection) -> None:
 
 
 async def main(connection: iterm2.Connection) -> None:
-    async with iterm2.NewSessionMonitor(connection) as monitor:
-        # iTerm may run the scripts before or after it opens the window.
+    async def on_new_session(connection: iterm2.Connection, _) -> None:
         await name_only_tab(connection)
-        while True:
-            await monitor.async_get()
-            await name_only_tab(connection)
+
+    # Not a NewSessionMonitor loop: the script exits with iTerm only once
+    # main() has returned.
+    await iterm2.notifications.async_subscribe_to_new_session_notification(
+        connection, on_new_session
+    )
+    # iTerm may run the scripts before or after it opens the window.
+    await name_only_tab(connection)
 
 
 # Tests import the module.

@@ -1,10 +1,11 @@
 import asyncio
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import iterm2
 import pytest
 import startup
-from fake_iterm import FakeTab, FakeWindow, until
+from fake_iterm import FakeTab, FakeWindow
 
 
 # Runs the script with these windows, then replaces them with each of the next
@@ -15,34 +16,22 @@ def run(monkeypatch: pytest.MonkeyPatch, windows: list, *changes: list) -> None:
     async def get_app(connection):
         return app
 
+    callbacks: list[Callable] = []
+
+    async def subscribe(connection, callback) -> None:
+        callbacks.append(callback)
+
     async def scenario() -> None:
-        created: asyncio.Queue[str] = asyncio.Queue()
-        waiting = 0
-
-        class Monitor:
-            def __init__(self, connection):
-                pass
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *args):
-                pass
-
-            async def async_get(self) -> str:
-                nonlocal waiting
-                waiting += 1
-                return await created.get()
-
-        monkeypatch.setattr(iterm2, "NewSessionMonitor", Monitor)
-        script = asyncio.create_task(startup.main(None))
-        await until(lambda: waiting == 1)
-        for count, change in enumerate(changes, 2):
+        # Returns, or the script would outlive iTerm.
+        await asyncio.wait_for(startup.main(None), 5)
+        for change in changes:
             app.windows = change
-            created.put_nowait("session")
-            await until(lambda count=count: waiting == count)
-        script.cancel()
+            for callback in callbacks:
+                await callback(None, None)
 
+    monkeypatch.setattr(
+        iterm2.notifications, "async_subscribe_to_new_session_notification", subscribe
+    )
     monkeypatch.setattr(iterm2, "async_get_app", get_app)
     asyncio.run(scenario())
 

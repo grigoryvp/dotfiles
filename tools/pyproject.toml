@@ -21,6 +21,10 @@ dev = ["pytest", "ruff", "ty"]
 requires = ["uv_build"]
 build-backend = "uv_build"
 
+[tool.uv]
+# 0.12.3 makes a console pythonw.exe, which opens a window
+required-version = ">=0.14.0"
+
 [tool.uv.build-backend]
 module-root = ""
 module-name = ["screen_mcp"]

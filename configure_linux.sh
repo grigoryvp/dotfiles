@@ -617,7 +617,7 @@ _install_docker() {
 _write_env_password() {
   touch ~/.env
   chmod 600 ~/.env
-  if grep -q "^export $1=" ~/.env; then
+  if grep -q "^export $1=." ~/.env; then
     return 0
   fi
   if command -v keepassxc-cli >/dev/null; then

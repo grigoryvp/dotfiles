@@ -19,7 +19,8 @@ def secret(name: str) -> str:
     path = Path.home() / ".env"
     for line in path.read_text().splitlines() if path.exists() else []:
         key, _, value = line.strip().removeprefix("export ").partition("=")
-        if key.strip() == name:
+        # An empty token would let everyone in
+        if key.strip() == name and value.strip():
             return "".join(shlex.split(value, comments=True))
     sys.exit(f"❌ {name} is not set in ~/.env")
 

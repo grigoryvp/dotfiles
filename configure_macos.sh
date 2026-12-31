@@ -1487,7 +1487,7 @@ _clip_until_continue() {
 # Usage: _write_env_password name entry
 # For passwords that are the same on all computers
 _write_env_password() {
-  if grep -q "^export $1=" ~/.env; then
+  if grep -q "^export $1=." ~/.env; then
     return 0
   fi
   _kdbx_unlock

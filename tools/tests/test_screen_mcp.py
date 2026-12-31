@@ -159,7 +159,9 @@ def test_secret_comes_from_env_file(
 ) -> None:
     monkeypatch.setattr(cli.Path, "home", lambda: tmp_path)
     monkeypatch.delenv("SCREEN_MCP_TOKEN", raising=False)
-    (tmp_path / ".env").write_text("export A=1\nexport SCREEN_MCP_TOKEN=abc\n")
+    (tmp_path / ".env").write_text("export A=\nexport SCREEN_MCP_TOKEN=abc\n")
     assert cli.secret("SCREEN_MCP_TOKEN") == "abc"
     with pytest.raises(SystemExit):
         cli.secret("MISSING")
+    with pytest.raises(SystemExit):
+        cli.secret("A")

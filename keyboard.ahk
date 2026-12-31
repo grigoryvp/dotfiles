@@ -1060,6 +1060,10 @@ onKeyCommand(items, dir) {
       }
       return
     }
+    if (command == "flameshot") {
+      Run("`"" . A_ProgramFiles . "\Flameshot\bin\flameshot.exe`" gui")
+      return
+    }
     if (command == "debugcopy") {
       onDebugCopy()
     }
@@ -1759,8 +1763,8 @@ addRemap("d", ["m2"], ["send", "{enter}/hideout{enter}"])
 ;;  m3-d for "copy debug to clipboard"
 addRemap("d", ["m3"], ["debugcopy"])
 
-;;  'm3-slash' for shift-command-4 (screenshot)
-addRemap("vkbf", ["m3"], "s", ["win", "shift"])
+;;  'm3-slash' for screenshot
+addRemap("vkbf", ["m3"], ["flameshot"])
 ;;  'm1-slash' for middle mouse button.
 addRemap(["vkbf", "norepeat"], ["m1"], "mbutton")
 

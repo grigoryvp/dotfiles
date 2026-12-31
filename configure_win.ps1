@@ -324,6 +324,7 @@ class App {
       $this._installApp("JFLarvoire.Ag");
       # screenshot tool, "sniping tool" corrupts colors
       $this._installApp("Flameshot.Flameshot");
+      $this._configureFlameshot();
       # for g-helper
       $this._installApp("Microsoft.DotNet.DesktopRuntime.7");
       $this._installApp("serge.g-helper");
@@ -1327,6 +1328,43 @@ class App {
     }
     $srcPath = $this._path(@($this._cfgDir, "lsd.config.yaml"));
     New-Hardlink -Path "$dstDir" -Name "config.yaml" -Value "$srcPath";
+  }
+
+
+  _configureFlameshot() {
+    if ($this._isTest) { return; }
+    # Unlike flameshot.exe, PowerShell waits for it to exit
+    $cli = $this._path(@(
+      $env:ProgramFiles, "Flameshot", "bin", "flameshot-cli.exe"));
+    # Hiding the tray icon leaves the daemon running: capture is started by
+    # the "flameshot gui" command
+    & $cli config --autostart true --trayicon false;
+    # Flameshot rejects a save path that does not exist and falls back to its
+    # default, so the directory is created first
+    $saveDir = $this._path(@("~", "Screenshots"));
+    New-Dir -Path "$saveDir";
+
+    # There is no cli option for these, so the ini is edited in place
+    $ini = $this._path(@($env:APPDATA, "flameshot", "flameshot.ini"));
+    # Backslash is an escape character in the ini
+    $values = [ordered]@{
+      savePath = $saveDir.Replace("\", "/")
+      copyPathAfterSave = "true"
+    }
+    $lines = @(Get-Content -Path "$ini" |
+      Where-Object { $_.Split("=")[0] -notin $values.Keys });
+    $added = $values.Keys | ForEach-Object { "$_=$($values[$_])" };
+    $lines = $lines | ForEach-Object {
+      $_;
+      if ($_ -eq "[General]") { $added; }
+    };
+    [IO.File]::WriteAllLines($ini, [string[]]$lines);
+
+    $ret = & $cli config --check 2>&1 | Out-String;
+    if (-not $ret.Contains("No errors detected")) {
+      throw "Flameshot rejected its configuration: $ret";
+    }
+    Write-Host "Flameshot configured";
   }
 
 

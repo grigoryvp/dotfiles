@@ -968,16 +968,18 @@ class App {
     $name = "screen-mcp";
     # A running program locks its files
     Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue;
-    # Winget adds Links to the user PATH, but not to this session
+    # Winget adds Links to the user PATH, but not to this session. Installed
+    # without the right to create symlinks, uv is in PATH by its own dir.
     $links = $this._path(@($env:LOCALAPPDATA, "Microsoft", "WinGet", "Links"));
-    $uv = $this._path(@($links, "uv.exe"));
+    $env:PATH = "${env:PATH};$links";
+    $uv = (Get-Command "uv.exe").Source;
     $project = $this._path(@($this._cfgDir, "tools"));
     & $uv sync --project $project --locked --no-dev;
     if ($LASTEXITCODE -ne 0) { throw "Failed to install tools" }
 
     # uvw is uv without a console window
     $argmap = @{
-      Execute = $this._path(@($links, "uvw.exe"))
+      Execute = (Get-Command "uvw.exe").Source
       Argument = "run --project `"$project`" --locked --no-dev $name"
     }
     $action = New-ScheduledTaskAction @argmap;

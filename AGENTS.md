@@ -79,7 +79,15 @@ OBS. Implemented according to `specs/obs-template.spec.md` in
 
 Pulls the CouchDB databases of all online tailnet devices of the same user.
 Implemented according to `specs/couchdb-sync.spec.md` in `couchdb-sync.sh`,
-installed by `configure_macos.sh` and `configure_linux.sh`.
+installed by `configure_macos.sh`, `configure_linux.sh` and
+`configure_win.ps1`.
+
+## Tools
+
+Python programs run with uv, a public counterpart of the private `~/tools`.
+`screen-mcp` serves screenshots of a Windows laptop over MCP and logs to
+CouchDB; specified in `tools/specs/screen_mcp.md`, started by
+`configure_win.ps1`. Conventions are in `tools/AGENTS.md`.
 
 ## Hammerspoon
 
@@ -94,8 +102,8 @@ command that needs an argument or shows more results completes the query.
 
 # Tests
 
-After changing code of Hammerspoon, iTerm plugins, Wox plugins, OBS template
-or agent hooks, `watch.json`, `bookmarks.json` or its use in
+After changing code of Hammerspoon, iTerm plugins, Wox plugins, OBS template,
+tools or agent hooks, `watch.json`, `bookmarks.json` or its use in
 `shell-cfg.sh` and `profile.ps1` run `./test.sh`: tests, ruff and mypy; fix
 what it reports. New logic and changed behavior come with tests; outdated
 tests are updated, not deleted to make them pass. Tests check behavior of the
@@ -113,6 +121,7 @@ code, not of mocks.
   on start and writes it on exit.
 - agent hooks: pytest in `agents/hooks/tests`, cases of commands the
   Bash hook allows, asks about or denies.
+- tools: pytest in `tools/tests`, with a fake CouchDB and synthetic images.
 - Contracts between the parts are tested too: the RPCs that Wox calls exist
   in the iTerm scripts, the commands that iTerm scripts send exist in
   Hammerspoon. A new call across the parts must pass them.

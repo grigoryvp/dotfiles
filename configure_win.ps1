@@ -200,6 +200,18 @@ class App {
       }
       # Re-clone with SSH keys
       $this._getFilesFromGit();
+      $this._installBinApp("Tailscale.Tailscale", $this._path(
+        @($env:ProgramFiles, "Tailscale")));
+      # For couchdb-sync.sh
+      $this._installApp("MikeFarah.yq");
+      # Interactive
+      $this._writeEnvPassword("COUCHDB_PASSWORD", "couchdb");
+      $this._writeEnvPassword("SCREEN_MCP_TOKEN", "screen-mcp");
+      # Interactive
+      $this._configureCouchdb();
+      $this._configureCouchdbSync();
+      $this._installApp("astral-sh.uv");
+      $this._configureScreenMcp();
     }
 
     # After additional files are received
@@ -776,13 +788,19 @@ class App {
   }
 
 
-  _askForCredentials() {
+  _unlockKeepass() {
+    if ($this._pass) { return; }
     $pass = Read-Host -AsSecureString -Prompt "Enter password"
 
     $ptr = [Security.SecureStringMarshal]::SecureStringToCoTaskMemAnsi($pass);
     $pass = [Runtime.InteropServices.Marshal]::PtrToStringAnsi($ptr);
     $this._pass = $pass;
     $this._keepassdb = $this._path(@($this._cfgDir, "auth/passwords.kdbx"));
+  }
+
+
+  _askForCredentials() {
+    $this._unlockKeepass();
 
     $this._github.user = $this._attrFromKeepass("github", "username");
     $this._github.pass = $this._attrFromKeepass("github", "password");
@@ -794,6 +812,213 @@ class App {
 
     $record = "vk.gvp-url-shortener";
     $this._vk.cc_token = $this._attrFromKeepass($record, "token");
+  }
+
+
+  [String] _envPassword($name) {
+    $envFile = $this._path(@("~", ".env"));
+    if (-not (Test-Path -Path "$envFile")) { return ""; }
+    $match = Select-String -Path "$envFile" `
+      -Pattern "^export $name=(.*)$" | Select-Object -First 1;
+    if (-not $match) { return ""; }
+    return $match.Matches[0].Groups[1].Value;
+  }
+
+
+  # For passwords that are the same on all computers
+  _writeEnvPassword($name, $record) {
+    if ($this._isTest) { return; }
+    if ($this._envPassword($name)) { return; }
+    $this._unlockKeepass();
+    $pass = $this._attrFromKeepass($record, "password");
+    # Goes unquoted into ~/.env, the CouchDB config and replication URLs
+    if ($pass -notmatch '^[A-Za-z0-9._-]+$') {
+      throw "$record password is empty or has characters other than A-Za-z0-9._-";
+    }
+    # Not Add-Content: couchdb-sync.sh would read CR as a part of the password
+    [IO.File]::AppendAllText(
+      $this._path(@("~", ".env")), "export $name=$pass`n");
+  }
+
+
+  # Not in winget. Only listens on localhost, Tailscale itself forwards the
+  # tailnet port, so no firewall rule is needed.
+  _configureCouchdb() {
+    if ($this._isTest) { return; }
+    $name = "Apache CouchDB";
+    # CouchDB does not support spaces in its path
+    $dir = "C:\CouchDB";
+    $pass = $this._envPassword("COUCHDB_PASSWORD");
+
+    if (-not (Get-Service -Name $name -ErrorAction SilentlyContinue)) {
+      # The installer keeps an existing file with this name, so the password
+      # stays out of its command line. CouchDB writes the hash back into it.
+      $iniDir = $this._path(@($dir, "etc", "local.d"));
+      $ini = $this._path(@($iniDir, "10-admins.ini"));
+      if (-not (Test-Path -Path "$ini")) {
+        New-Dir -Path "$iniDir";
+        $content = "[couchdb]`nsingle_node = true`n`n";
+        $content += "[chttpd]`nbind_address = 127.0.0.1`n`n";
+        $content += "[log]`nlevel = warning`n`n";
+        $content += "[admins]`nadmin = $pass`n";
+        [IO.File]::WriteAllText($ini, $content);
+      }
+
+      # Linked from couchdb.apache.org, which has no Windows builds itself
+      $ver = "3.5.4-2";
+      $hash = "4655C2917D3F4E9A97F6FCCA1584E89AB9D03008E464135FE3E7C594EDC09E14";
+      $url = "https://couchdb.neighbourhood.ie/downloads/$ver/win";
+      $msi = $this._path(@($env:TEMP, "apache-couchdb-$ver.msi"));
+      Write-Host "Installing CouchDB $ver";
+      Invoke-WebRequest "$url/apache-couchdb-$ver.msi" -OutFile $msi;
+      if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne $hash) {
+        throw "Wrong checksum of $msi";
+      }
+      $argList = "/i `"$msi`" /quiet /norestart APPLICATIONFOLDER=$dir";
+      $ret = Start-Process msiexec -ArgumentList $argList -Wait -PassThru;
+      # 3010: success, reboot required
+      if ($ret.ExitCode -notin @(0, 3010)) {
+        throw "Failed to install CouchDB: $($ret.ExitCode)";
+      }
+      Remove-Item $msi;
+
+      # Not INSTALLSERVICE of the installer: it starts the service before the
+      # epmd address is set, and epmd of Erlang listens on all interfaces
+      $nssm = $this._path(@($dir, "bin", "nssm.exe"));
+      $log = $this._path(@($dir, "couchdb.log"));
+      & $nssm install $name $this._path(@($dir, "bin", "couchdb.cmd"));
+      if ($LASTEXITCODE -ne 0) { throw "Failed to create CouchDB service" }
+      & $nssm set $name AppEnvironmentExtra "ERL_EPMD_ADDRESS=127.0.0.1";
+      & $nssm set $name AppStdout $log;
+      & $nssm set $name AppStderr $log;
+    }
+
+    Start-Service -Name $name;
+    $bytes = [System.Text.Encoding]::ASCII.GetBytes("admin:$pass");
+    $creds = [System.Convert]::ToBase64String($bytes);
+    $argmap = @{
+      Uri = "http://127.0.0.1:5984/_all_dbs"
+      Headers = @{Authorization = "Basic $creds";}
+      TimeoutSec = 2
+    }
+    $ready = $false;
+    for ($i = 0; $i -lt 150; $i++) {
+      try {
+        Invoke-RestMethod @argmap;
+        $ready = $true;
+        break;
+      }
+      catch { Start-Sleep -Milliseconds 200; }
+    }
+    if (-not $ready) {
+      throw "CouchDB did not start or rejects the password from ~/.env, " +
+        "see $dir\couchdb.log";
+    }
+
+    while ($true) {
+      & tailscale status;
+      if ($LASTEXITCODE -eq 0) { break; }
+      $this._prompt("Log in to Tailscale via its tray icon, then press any key");
+    }
+    # Kept by Tailscale across restarts
+    & tailscale serve --bg --tcp 5984 tcp://127.0.0.1:5984;
+    if ($LASTEXITCODE -ne 0) { throw "Failed to serve CouchDB via Tailscale" }
+    Write-Host "CouchDB configured";
+  }
+
+
+  # Runs couchdb-sync.sh with the shell and curl of Git for Windows
+  _configureCouchdbSync() {
+    if ($this._isTest) { return; }
+    $name = "couchdb-sync";
+
+    # Git for Windows checks out CRLF until git-cfg.toml is in use
+    $script = $this._path(@($this._cfgDir, "couchdb-sync.sh"));
+    $text = [IO.File]::ReadAllText($script);
+    if ($text.Contains("`r")) {
+      [IO.File]::WriteAllText($script, $text.Replace("`r", ""));
+    }
+
+    $cmd = "sh ~/dotfiles/couchdb-sync.sh";
+    $cmd += " >> ~/AppData/Local/couchdb-sync.log 2>&1";
+    $argmap = @{
+      Execute = $this._path(@($env:ProgramFiles, "Git", "bin", "sh.exe"))
+      Argument = "-c `"$cmd`""
+    }
+    $action = New-ScheduledTaskAction @argmap;
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) `
+      -RepetitionInterval (New-TimeSpan -Minutes 1);
+    # S4U runs outside of the desktop session, otherwise a console window
+    # would pop up every minute
+    $principal = New-ScheduledTaskPrincipal `
+      -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U;
+    $settings = New-ScheduledTaskSettingsSet `
+      -ExecutionTimeLimit (New-TimeSpan -Minutes 10) `
+      -AllowStartIfOnBatteries `
+      -DontStopIfGoingOnBatteries;
+    Register-ScheduledTask -TaskName $name -Action $action `
+      -Trigger $trigger -Principal $principal -Settings $settings -Force;
+    Write-Host "CouchDB sync configured";
+  }
+
+
+  # See tools/specs/screen_mcp.md
+  _configureScreenMcp() {
+    if ($this._isTest) { return; }
+    $name = "screen-mcp";
+    # A running program locks its files
+    Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue;
+    # Winget adds Links to the user PATH, but not to this session
+    $links = $this._path(@($env:LOCALAPPDATA, "Microsoft", "WinGet", "Links"));
+    $uv = $this._path(@($links, "uv.exe"));
+    $project = $this._path(@($this._cfgDir, "tools"));
+    & $uv sync --project $project --locked --no-dev;
+    if ($LASTEXITCODE -ne 0) { throw "Failed to install tools" }
+
+    # uvw is uv without a console window
+    $argmap = @{
+      Execute = $this._path(@($links, "uvw.exe"))
+      Argument = "run --project `"$project`" --locked --no-dev $name"
+    }
+    $action = New-ScheduledTaskAction @argmap;
+    # Repeated start does nothing while the program runs, so this is both the
+    # start at logon and the restart after a crash
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) `
+      -RepetitionInterval (New-TimeSpan -Minutes 1);
+    # Only the desktop session has a screen to capture
+    $principal = New-ScheduledTaskPrincipal `
+      -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive;
+    $settings = New-ScheduledTaskSettingsSet `
+      -MultipleInstances IgnoreNew `
+      -ExecutionTimeLimit 0 `
+      -AllowStartIfOnBatteries `
+      -DontStopIfGoingOnBatteries;
+    Register-ScheduledTask -TaskName $name -Action $action `
+      -Trigger $trigger -Principal $principal -Settings $settings -Force;
+    Start-ScheduledTask -TaskName $name;
+
+    $argmap = @{
+      Uri = "http://127.0.0.1:3051/mcp"
+      TimeoutSec = 2
+      SkipHttpErrorCheck = $true
+    }
+    $ready = $false;
+    for ($i = 0; $i -lt 150; $i++) {
+      try {
+        # Refuses requests without the token
+        $ready = (Invoke-WebRequest @argmap).StatusCode -eq 401;
+        if ($ready) { break; }
+      }
+      catch {}
+      Start-Sleep -Milliseconds 200;
+    }
+    if (-not $ready) {
+      throw "$name did not start, run 'uv run --project $project $name'";
+    }
+    # Kept by Tailscale across restarts
+    & tailscale serve --bg --tcp 3051 tcp://127.0.0.1:3051;
+    if ($LASTEXITCODE -ne 0) { throw "Failed to serve $name via Tailscale" }
+    Write-Host "$name configured";
   }
 
 

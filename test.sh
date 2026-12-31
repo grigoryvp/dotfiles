@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs the tests and linters of Hammerspoon, iTerm and Wox plugins, the
-# MCP servers and gateway, the OBS template and agent hooks. See AGENTS.md.
+# MCP servers and gateway, the OBS template, agent hooks and tools. See
+# AGENTS.md.
 # Exits non-zero on the first failure.
 set -e
 cd "$(dirname "$0")"
@@ -62,5 +63,14 @@ for dir in 1mcp agents/mcp; do
 done
 (cd obs && py --with pytest --with mypy mypy template.py tests)
 (cd agents/hooks && hooks --with pytest --with mypy mypy bash.py tests)
+
+echo "tools: pytest, ruff, ty"
+(
+  cd tools
+  uv run --quiet --locked pytest --quiet -p no:cacheprovider
+  uv run --quiet --locked ruff check --quiet .
+  uv run --quiet --locked ruff format --quiet --check .
+  uv run --quiet --locked ty check --quiet
+)
 
 echo "all passed"

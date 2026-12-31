@@ -17,7 +17,8 @@ from conftest import DIR
 REPO = DIR.parent
 SERVERS = json.loads((DIR / "mcp.json").read_text())["mcpServers"]
 CONFIGURE = (REPO / "configure_macos.sh").read_text()
-BRIDGES = [s["args"] for s in SERVERS.values() if s["command"] == "app_bridge.py"]
+STDIO = {name: s for name, s in SERVERS.items() if "command" in s}
+BRIDGES = [s["args"] for s in STDIO.values() if s["command"] == "app_bridge.py"]
 
 
 def shell_function(name: str) -> str:
@@ -69,7 +70,7 @@ def command_path(name: str) -> Path:
     return Path(found)
 
 
-@pytest.mark.parametrize("name", SERVERS)
+@pytest.mark.parametrize("name", STDIO)
 def test_launch_agent_finds_command(name: str) -> None:
     directory = REPO / "agents/mcp" if name in {"image", "mic", "speaker"} else DIR
     path = command_path(name)
@@ -96,7 +97,7 @@ def test_bridge_args_match_argparse() -> None:
 
 # A renamed server key or tool no longer matches the rule, and every call asks
 def test_image_preview_tool_is_allowed() -> None:
-    (key,) = [k for k, s in SERVERS.items() if s["command"] == "image_preview.py"]
+    (key,) = [k for k, s in STDIO.items() if s["command"] == "image_preview.py"]
     reply = subprocess.run(
         [sys.executable, str(command_path(key))],
         input=b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
@@ -135,6 +136,20 @@ def test_token_env_is_written_by_configure(home: Path) -> None:
     for name in names:
         (home / ".env").write_text(printf(env_format(name), "abc"))
         assert read_env_file(name) == "abc"
+
+
+def test_screen_backends_match_tool() -> None:
+    main = (REPO / "tools/screen_mcp/__main__.py").read_text()
+    port = re.search(r"^PORT = (\d+)$", main, re.MULTILINE)
+    assert port
+    backends = [s for k, s in SERVERS.items() if k.endswith("-screen")]
+    assert backends
+    for server in backends:
+        assert re.fullmatch(rf"http://[\w-]+:{port.group(1)}/mcp", server["url"])
+        assert server["tags"] == ["screen"]
+        assert server["headers"] == {"Authorization": "Bearer ${SCREEN_MCP_TOKEN}"}
+    assert "_write_env_password SCREEN_MCP_TOKEN screen-mcp" in CONFIGURE
+    assert "ln -fs ~/.env ~/.config/1mcp/.env" in CONFIGURE
 
 
 # The AnkiMCP add-on gets the key that the bridge sends

@@ -1484,8 +1484,28 @@ _clip_until_continue() {
   value=
 }
 
-# Secrets of the 1mcp backends (1mcp/mcp.json), Hammerspoon and CouchDB, kept
-# out of the repository. Each is appended only when missing.
+# Usage: _write_env_password name entry
+# For passwords that are the same on all computers
+_write_env_password() {
+  if grep -q "^export $1=" ~/.env; then
+    return 0
+  fi
+  _kdbx_unlock
+  pass=$(_kdbx_show "$2" --attributes password)
+  # Goes unquoted into ~/.env, the CouchDB config and replication URLs
+  case "$pass" in
+    ""|*[!A-Za-z0-9._-]*)
+      echo "❌ The password in the $2 entry is empty or has characters" \
+        "other than A-Z a-z 0-9 . _ -, aborting" >&2
+      exit 1
+      ;;
+  esac
+  printf 'export %s=%s\n' "$1" "$pass" >> ~/.env
+  pass=
+}
+
+# Secrets of the 1mcp backends (1mcp/mcp.json), Hammerspoon, CouchDB and
+# tools, kept out of the repository. Each is appended only when missing.
 _write_env_secrets() {
   touch ~/.env
   chmod 600 ~/.env
@@ -1515,21 +1535,9 @@ _write_env_secrets() {
   if ! grep -q '^export ANKIMCP_API_KEY=' ~/.env; then
     printf 'export ANKIMCP_API_KEY=%s\n' "$(openssl rand -hex 32)" >> ~/.env
   fi
-  # Same on all laptops: they replicate with each other
-  if ! grep -q '^export COUCHDB_PASSWORD=' ~/.env; then
-    _kdbx_unlock
-    pass=$(_kdbx_show couchdb --attributes password)
-    # Goes unquoted into ~/.env, the CouchDB config and replication URLs
-    case "$pass" in
-      ""|*[!A-Za-z0-9._-]*)
-        echo "❌ The password in the couchdb entry is empty or has characters" \
-          "other than A-Z a-z 0-9 . _ -, aborting" >&2
-        exit 1
-        ;;
-    esac
-    printf 'export COUCHDB_PASSWORD=%s\n' "$pass" >> ~/.env
-    pass=
-  fi
+  # Computers replicate with each other
+  _write_env_password COUCHDB_PASSWORD couchdb
+  _write_env_password SCREEN_MCP_TOKEN screen-mcp
 }
 
 # Only listens on localhost, Tailscale itself forwards the tailnet port: the
@@ -1827,6 +1835,8 @@ _configure_1mcp() {
   done
   mkdir -p ~/.config/1mcp
   ln -fs ~/dotfiles/1mcp/mcp.json ~/.config/1mcp/mcp.json
+  # 1mcp substitutes variables of mcp.json from the .env next to it
+  ln -fs ~/.env ~/.config/1mcp/.env
   ~/.local/bin/1mcp telemetry disable >/dev/null
   label="app.1mcp.agent"
   plist="$HOME/Library/LaunchAgents/$label.plist"

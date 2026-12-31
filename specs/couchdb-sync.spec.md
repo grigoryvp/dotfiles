@@ -13,6 +13,9 @@ is offline; edits reach online devices in seconds.
   `~/Library/Logs/couchdb-sync.log`.
 - **Linux**: systemd user timer `couchdb-sync.timer` from
   `configure_linux.sh`, every 60 s, with linger for servers.
+- **Windows**: scheduled task `couchdb-sync` from `configure_win.ps1`, every
+  60 s, runs the script with the shell of Git for Windows, log in
+  `~/AppData/Local/couchdb-sync.log`.
 
 ## Design
 

@@ -40,6 +40,15 @@
       "tags": ["speaker"],
       "restartOnExit": true,
       "requestTimeout": 300000
+    },
+    "game-pc-screen": {
+      "type": "http",
+      "url": "http://zephyrus:3051/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SCREEN_MCP_TOKEN}"
+      },
+      "tags": ["screen"],
+      "connectionTimeout": 5000
     }
   }
 }

@@ -37,6 +37,11 @@ authentication listens on the laptop on its own behalf.
     idle check quits the app, never a bridge exit.
   * Known limitation: the state file has no inter-process lock, so of two
     bridges writing it at once one update may be lost.
+* [screen-mcp](../tools/specs/screen_mcp.md) of other laptops is reached
+  directly over HTTP, one `<role>-screen` backend per laptop with the shared
+  `screen` tag. While a laptop is off, 1mcp retries every minute. Hosts are
+  short tailnet names: this repository is public. The token comes from
+  `~/.env`, symlinked next to `mcp.json`; 1mcp reads it only on start.
 * OAuth grants are per tag and a refresh cannot widen them: after adding a
   backend, log every agent in again and tick its tag.
 * After changing a tool definition of a legacy backend restart 1mcp, or

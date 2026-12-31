@@ -612,20 +612,21 @@ _install_docker() {
   echo "Docker installed"
 }
 
-# Same on all laptops: they replicate with each other
-_write_couchdb_password() {
+# Usage: _write_env_password name entry
+# For passwords that are the same on all computers
+_write_env_password() {
   touch ~/.env
   chmod 600 ~/.env
-  if grep -q '^export COUCHDB_PASSWORD=' ~/.env; then
+  if grep -q "^export $1=" ~/.env; then
     return 0
   fi
   if command -v keepassxc-cli >/dev/null; then
     db=~/dotfiles/auth/passwords.kdbx
     until pass=$(keepassxc-cli show --show-protected \
-      --attributes password "$db" couchdb); do :; done
+      --attributes password "$db" "$2"); do :; done
   else
     # No KeePassXC with --server
-    printf 'Password from the couchdb entry of KeePassXC: '
+    printf 'Password from the %s entry of KeePassXC: ' "$2"
     stty -echo
     read -r pass
     stty echo
@@ -634,12 +635,12 @@ _write_couchdb_password() {
   # Goes unquoted into ~/.env, the CouchDB config and replication URLs
   case "$pass" in
     ""|*[!A-Za-z0-9._-]*)
-      echo "❌ The couchdb password is empty or has characters other than" \
+      echo "❌ The $2 password is empty or has characters other than" \
         "A-Z a-z 0-9 . _ -, aborting" >&2
       exit 1
       ;;
   esac
-  printf 'export COUCHDB_PASSWORD=%s\n' "$pass" >> ~/.env
+  printf 'export %s=%s\n' "$1" "$pass" >> ~/.env
   pass=
 }
 
@@ -648,7 +649,6 @@ COUCHDB_IMAGE=couchdb:3.5.4
 # In Docker: Fedora has no package, upstream builds only for RHEL. The port is
 # published on localhost only, Tailscale itself forwards the tailnet port.
 _install_couchdb() {
-  _write_couchdb_password
   pass=$(sed -n 's/^export COUCHDB_PASSWORD=//p' ~/.env)
   image=$(sudo docker inspect -f '{{.Config.Image}}' couchdb 2>/dev/null)
   if [ "$image" != "$COUCHDB_IMAGE" ]; then
@@ -1008,7 +1008,9 @@ configure() {
     _install_flameshot
     _configure_flameshot
   fi
-  # After KeePassXC, which has the password
+  # After KeePassXC, which has the passwords
+  _write_env_password COUCHDB_PASSWORD couchdb
+  _write_env_password SCREEN_MCP_TOKEN screen-mcp
   _install_couchdb
   _install_yq
   # Runs yq

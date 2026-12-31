@@ -1879,6 +1879,7 @@ Tecrod
 Telegem
 Telemost
 templatelib
+Temporalis
 Temporoparietal
 TEP
 Teradata

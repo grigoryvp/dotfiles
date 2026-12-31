@@ -71,15 +71,16 @@ def command_path(name: str) -> Path:
 
 @pytest.mark.parametrize("name", SERVERS)
 def test_launch_agent_finds_command(name: str) -> None:
-    directory = REPO / "agents/mcp" if name in {"image", "mic"} else DIR
+    directory = REPO / "agents/mcp" if name in {"image", "mic", "speaker"} else DIR
     path = command_path(name)
     assert path == directory / SERVERS[name]["command"]
     assert path.read_text().startswith("#!")
 
 
-def test_mic_backend() -> None:
-    assert SERVERS["mic"]["command"] == "mic.py"
-    assert SERVERS["mic"]["tags"] == ["mic"]
+@pytest.mark.parametrize("name", ["mic", "speaker"])
+def test_audio_backend(name: str) -> None:
+    assert SERVERS[name]["command"] == f"{name}.py"
+    assert SERVERS[name]["tags"] == [name]
 
 
 def test_bridge_args_match_argparse() -> None:

@@ -44,7 +44,7 @@ iTerm plugin `iterm/Scripts/AutoLaunch/gw.py`.
 
 Local stdio servers live in `agents/mcp/` and share `stdio_tool.py`.
 `image_preview.py` shows images in the agent chat. `mic.py` returns recent
-microphone audio. See `specs/mcp.spec.md`.
+microphone audio. `speaker.py` plays local audio files. See `specs/mcp.spec.md`.
 
 ## MCP Gateway
 

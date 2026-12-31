@@ -1,5 +1,7 @@
 [mcp_servers.1mcp]
 url = "http://127.0.0.1:3050/mcp"
+# Matches requestTimeout of speaker in 1mcp/mcp.json, the default is 60.
+tool_timeout_sec = 300
 
 [tui]
 # Don't modify iTerm tab names

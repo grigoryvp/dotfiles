@@ -30,7 +30,7 @@ py --with pytest --with pytest-timeout --with wox-plugin pytest --quiet -p no:ca
 
 for dir in 1mcp agents/mcp; do
   echo "$dir: pytest"
-  py --with pytest --with pytest-timeout pytest --quiet -p no:cacheprovider \
+  py --with numpy --with soundfile==0.13.1 --with pytest --with pytest-timeout pytest --quiet -p no:cacheprovider \
     --timeout 120 "$dir/tests"
 done
 
@@ -58,7 +58,7 @@ echo "python: mypy"
 (cd wox/plugins/single-file && \
   py --with wox-plugin --with mypy mypy --ignore-missing-imports *.py)
 for dir in 1mcp agents/mcp; do
-  (cd "$dir" && py --with mypy --with pytest mypy *.py tests)
+  (cd "$dir" && py --with numpy --with mypy --with pytest mypy *.py tests)
 done
 (cd obs && py --with pytest --with mypy mypy template.py tests)
 (cd agents/hooks && hooks --with pytest --with mypy mypy bash.py tests)

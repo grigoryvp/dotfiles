@@ -144,8 +144,8 @@ project and user hooks in trusted projects.
 
 ## Login agents
 
-The [local MCP servers](specs/mcp.spec.md) for image preview and microphone
-audio live in `agents/mcp/`. The [1mcp gateway](specs/1mcp.spec.md) uses
+The [local MCP servers](specs/mcp.spec.md) for image preview, microphone
+capture and audio playback live in `agents/mcp/`. The [1mcp gateway](specs/1mcp.spec.md) uses
 `1mcp/mcp.json`. After moving the servers, rerun `configure_macos.sh` to
 rewrite and reload the launch agent with both directories on its `PATH`.
 

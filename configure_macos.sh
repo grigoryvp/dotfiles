@@ -1819,6 +1819,12 @@ _bootstrap_1mcp_admin() {
 # MCP gateway for all agents (README.md "Login agents"). The PATH lets
 # 1mcp/mcp.json name its commands without the home dir.
 _configure_1mcp() {
+  # Resolve audio dependencies before the gateway's first stdio handshake.
+  for backend in mic speaker; do
+    if ! "$HOME/dotfiles/agents/mcp/$backend.py" </dev/null; then
+      echo "⚠️ Failed to prepare '$backend' MCP server, it may not work" >&2
+    fi
+  done
   mkdir -p ~/.config/1mcp
   ln -fs ~/dotfiles/1mcp/mcp.json ~/.config/1mcp/mcp.json
   ~/.local/bin/1mcp telemetry disable >/dev/null

@@ -25,3 +25,12 @@ The worker keeps raw audio in memory and exits after 10 idle minutes.
 The stdio bridge uses HTTP over a Unix socket in a private directory
 owned by the user. No TCP port is exposed. `uv` supplies sounddevice.
 macOS microphone access is needed on first use.
+
+## Speaker
+
+`play(path)` takes an absolute local path and waits for playback to finish
+so the agent can listen for a reply afterwards. It normalizes the entire
+clip to full peak in memory with one gain for all channels, preserving
+the source file and system volume. Clips longer than 240 seconds are
+rejected to fit the gateway's 300-second request timeout.
+Playback has a separate `speaker` grant.

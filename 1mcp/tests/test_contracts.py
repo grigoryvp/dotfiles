@@ -4,6 +4,7 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -12,7 +13,6 @@ from pathlib import Path
 import pytest
 from app_bridge import read_env_file
 from conftest import DIR
-from image_preview import TOOL
 
 REPO = DIR.parent
 SERVERS = json.loads((DIR / "mcp.json").read_text())["mcpServers"]
@@ -50,7 +50,7 @@ def bridge_options() -> dict[str, bool]:
             and node.func.attr == "add_argument"
         ):
             arg = node.args[0]
-            assert isinstance(arg, ast.Constant)
+            assert isinstance(arg, ast.Constant) and isinstance(arg.value, str)
             options[arg.value] = any(
                 kw.arg == "required"
                 and isinstance(kw.value, ast.Constant)
@@ -60,12 +60,26 @@ def bridge_options() -> dict[str, bool]:
     return options
 
 
-# The 1mcp agent finds the commands through its PATH, which has 1mcp/
+def command_path(name: str) -> Path:
+    agent, home = launch_agent()
+    path = agent["EnvironmentVariables"]["PATH"].replace(f"{home}/dotfiles", str(REPO))
+    command = SERVERS[name]["command"]
+    found = shutil.which(command, path=path)
+    assert found, command
+    return Path(found)
+
+
 @pytest.mark.parametrize("name", SERVERS)
-def test_command_is_script_in_1mcp(name: str) -> None:
-    path = DIR / SERVERS[name]["command"]
-    assert os.access(path, os.X_OK)
+def test_launch_agent_finds_command(name: str) -> None:
+    directory = REPO / "agents/mcp" if name in {"image", "mic"} else DIR
+    path = command_path(name)
+    assert path == directory / SERVERS[name]["command"]
     assert path.read_text().startswith("#!")
+
+
+def test_mic_backend() -> None:
+    assert SERVERS["mic"]["command"] == "mic.py"
+    assert SERVERS["mic"]["tags"] == ["mic"]
 
 
 def test_bridge_args_match_argparse() -> None:
@@ -82,8 +96,16 @@ def test_bridge_args_match_argparse() -> None:
 # A renamed server key or tool no longer matches the rule, and every call asks
 def test_image_preview_tool_is_allowed() -> None:
     (key,) = [k for k, s in SERVERS.items() if s["command"] == "image_preview.py"]
+    reply = subprocess.run(
+        [sys.executable, str(command_path(key))],
+        input=b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
+        capture_output=True,
+        check=True,
+        timeout=5,
+    )
+    (tool,) = json.loads(reply.stdout)["result"]["tools"]
     settings = json.loads((REPO / ".claude" / "settings.json").read_text())
-    rule = f"mcp__1mcp__{key}_1mcp_{TOOL['name']}"
+    rule = f"mcp__1mcp__{key}_1mcp_{tool['name']}"
     assert rule in settings["permissions"]["allow"]
 
 

@@ -144,9 +144,13 @@ project and user hooks in trusted projects.
 
 ## Login agents
 
-MCP servers are reached through the 1mcp gateway set up by
-`configure_macos.sh` (`specs/1mcp.spec.md`). Its OAuth consent page asks for
-the `admin` password:
+The [local MCP servers](specs/mcp.spec.md) for image preview and microphone
+audio live in `agents/mcp/`. The [1mcp gateway](specs/1mcp.spec.md) uses
+`1mcp/mcp.json`. After moving the servers, rerun `configure_macos.sh` to
+rewrite and reload the launch agent with both directories on its `PATH`.
+
+Select the server tags each client needs when signing in. The OAuth
+consent page asks for the `admin` password.
 
 ```sh
 security find-generic-password -s 1mcp-admin -a admin -w

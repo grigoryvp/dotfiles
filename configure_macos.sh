@@ -1824,7 +1824,8 @@ _configure_1mcp() {
   ~/.local/bin/1mcp telemetry disable >/dev/null
   label="app.1mcp.agent"
   plist="$HOME/Library/LaunchAgents/$label.plist"
-  path="$HOME/dotfiles/1mcp:$HOME/.local/bin:$HOME/.local/share/mise/shims"
+  path="$HOME/dotfiles/1mcp:$HOME/dotfiles/agents/mcp"
+  path="$path:$HOME/.local/bin:$HOME/.local/share/mise/shims"
   path="$path:/opt/homebrew/bin:/usr/bin:/bin"
   mkdir -p "$HOME/Library/LaunchAgents"
   # Without async loading HTTP waits for all backends, and on the first run

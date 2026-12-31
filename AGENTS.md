@@ -40,12 +40,17 @@ Polls the remotes of the repositories listed in `watch.json` and notifies
 about new commits there. Implemented according to `specs/gw.spec.md` as
 iTerm plugin `iterm/Scripts/AutoLaunch/gw.py`.
 
+## MCP servers
+
+Local stdio servers live in `agents/mcp/` and share `stdio_tool.py`.
+`image_preview.py` shows images in the agent chat. `mic.py` returns recent
+microphone audio. See `specs/mcp.spec.md`.
+
 ## MCP Gateway
 
 1mcp aggregates MCP servers behind OAuth for all agents. Configured by
 `configure_macos.sh` from `1mcp/` according to `specs/1mcp.spec.md`;
 `1mcp/app_bridge.py` starts and stops desktop apps that serve MCP.
-`1mcp/image_preview.py` shows image files to the user in the agent chat.
 
 ## Script Reloader
 
@@ -100,9 +105,10 @@ code, not of mocks.
   of the `hs` API, runs the tests of each area from `hammerspoon/tests/`;
   Hammerspoon loads neither.
 - iTerm plugins: pytest in `iterm/tests`, Wox plugins: pytest in
-  `wox/tests`, MCP Gateway: pytest in `1mcp/tests`. Not next to the
-  plugins: iTerm runs every file in AutoLaunch and Wox loads every file in
-  its plugins dir.
+  `wox/tests`. Keep tests separate because iTerm runs every file in
+  AutoLaunch and Wox loads every file in its plugins dir.
+- MCP servers: pytest in `agents/mcp/tests` with synthetic audio. Gateway
+  bridges and integration contracts: pytest in `1mcp/tests`.
 - OBS template: pytest in `obs/tests`, with a fake OBS that reads its config
   on start and writes it on exit.
 - agent hooks: pytest in `agents/hooks/tests`, cases of commands the

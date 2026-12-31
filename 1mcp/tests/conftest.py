@@ -1,4 +1,3 @@
-# Tests live outside 1mcp/: its dir is on the PATH of the 1mcp agent.
 import contextlib
 import os
 import subprocess

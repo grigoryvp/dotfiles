@@ -29,6 +29,11 @@
       "command": "image_preview.py",
       "tags": ["image"],
       "restartOnExit": true
+    },
+    "mic": {
+      "command": "mic.py",
+      "tags": ["mic"],
+      "restartOnExit": true
     }
   }
 }

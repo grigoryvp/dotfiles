@@ -25,10 +25,10 @@ REFUSED = urllib.error.URLError(ConnectionRefusedError())
 
 
 def http_error(code: int) -> urllib.error.HTTPError:
-    return urllib.error.HTTPError("http://app", code, "error", None, None)
+    return urllib.error.HTTPError("http://app", code, "error", Message(), None)
 
 
-class FakeApp:
+class FakeApp(App):
     """The desktop app as the bridge sees it through lsappinfo and open."""
 
     def __init__(self, running: bool = False) -> None:
@@ -55,7 +55,7 @@ class FakeApp:
         self.running = False
 
 
-class FakeUpstream:
+class FakeUpstream(Upstream):
     """MCP endpoint of FakeApp: refuses connections while the app is down."""
 
     def __init__(self, app: FakeApp) -> None:
@@ -122,8 +122,9 @@ def bridge_args(**overrides: Any) -> argparse.Namespace:
 
 def make_bridge(app: FakeApp | None = None, **overrides: Any) -> Bridge:
     bridge = Bridge(bridge_args(**overrides))
-    bridge.app = app or FakeApp()
-    bridge.upstream = FakeUpstream(bridge.app)
+    app = app or FakeApp()
+    bridge.app = app
+    bridge.upstream = FakeUpstream(app)
     return bridge
 
 
@@ -329,7 +330,7 @@ def test_app_launched_by_short_lived_bridge_is_quit_by_another(home) -> None:
     assert app.quits == 1
 
 
-def test_bridge_records_activity_at_call_end(home) -> None:
+def test_bridge_records_activity_at_call_end(home, monkeypatch) -> None:
     bridge = make_bridge(FakeApp(running=True))
     done = []
     upstream(bridge).call_replies = [{"id": 1, "result": {}}]
@@ -341,7 +342,7 @@ def test_bridge_records_activity_at_call_end(home) -> None:
             done.append(time.time())
         return original(*args)
 
-    upstream(bridge).post = slow_post
+    monkeypatch.setattr(upstream(bridge), "post", slow_post)
     bridge.handle(request(1, "tools/call"))
     assert load_json(state_path(home))["activity"] >= done[0]
     assert bridge.in_flight == 0
@@ -421,7 +422,7 @@ def test_skips_list_that_fails(home) -> None:
     assert load_json(cache_path(home))["lists"] == {"tools/list": TOOLS}
 
 
-CAPS = {"tools": {}, "resources": {}}
+CAPS: dict[str, Any] = {"tools": {}, "resources": {}}
 RESOURCES = {"resources": [{"uri": "r"}]}
 TEMPLATES = {"resourceTemplates": [{"uriTemplate": "t"}]}
 
@@ -562,13 +563,13 @@ def test_call_errors_become_internal_error(capsys, replies, calls, message) -> N
     assert upstream(bridge).methods().count("tools/call") == calls
 
 
-def test_failed_launch_becomes_internal_error(capsys) -> None:
+def test_failed_launch_becomes_internal_error(capsys, monkeypatch) -> None:
     app = FakeApp()
 
     def launch() -> None:
         raise subprocess.CalledProcessError(1, ["open"])
 
-    app.launch = launch
+    monkeypatch.setattr(app, "launch", launch)
     make_bridge(app).handle(request(1, "tools/call"))
     assert output(capsys)[0]["error"]["code"] == -32603
 

@@ -7,19 +7,13 @@ call: the server keeps no state and imports only the standard library.
 """
 
 import base64
-import json
 import os
 import stat
-import sys
-from typing import Any
 
-Message = dict[str, Any]
+from stdio_tool import Message, Server, tool_error
 
-VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 # 1mcp fails tool results over 4 MiB, and base64 adds a third
 MAX_BYTES = 2_000_000
-NOT_FOUND = {"error": {"code": -32601, "message": "Method not found"}}
-SERVER_INFO = {"name": "image_preview", "version": "1"}
 DESCRIPTION = (
     "Shows (displays) an image file to the user inline in this chat: a chart,"
     " plot, diagram or screenshot you have rendered. Images you load yourself"
@@ -44,10 +38,6 @@ TOOL = {
 }
 
 
-def log(text: str) -> None:
-    print(f"image_preview: {text}", file=sys.stderr, flush=True)
-
-
 def image_type(data: bytes) -> str | None:
     # By content: mimeType must describe the bytes, whatever the extension
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -59,10 +49,6 @@ def image_type(data: bytes) -> str | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
     return None
-
-
-def tool_error(text: str) -> Message:
-    return {"content": [{"type": "text", "text": text}], "isError": True}
 
 
 def preview_image_in_terminal(path: str) -> Message:
@@ -102,67 +88,15 @@ def preview_image_in_terminal(path: str) -> Message:
     }
 
 
-def call_tool(params: Message) -> Message:
-    name = params.get("name")
-    if name != TOOL["name"]:
-        return {"error": {"code": -32602, "message": f"Unknown tool: {name}"}}
-    path = (params.get("arguments") or {}).get("path")
+def call_tool(arguments: Message) -> Message:
+    path = arguments.get("path")
     if not isinstance(path, str):
-        return {"result": tool_error("path must be a string")}
-    return {"result": preview_image_in_terminal(path)}
+        return tool_error("path must be a string")
+    return preview_image_in_terminal(path)
 
 
-def dispatch(method: str, params: Message) -> Message:
-    if method == "initialize":
-        version = params.get("protocolVersion")
-        return {
-            "result": {
-                "protocolVersion": version if version in VERSIONS else VERSIONS[0],
-                "capabilities": {"tools": {}},
-                "serverInfo": SERVER_INFO,
-            }
-        }
-    if method == "ping":
-        return {"result": {}}
-    if method == "tools/list":
-        return {"result": {"tools": [TOOL]}}
-    if method == "tools/call":
-        return call_tool(params)
-    return NOT_FOUND
-
-
-def handle(line: bytes) -> Message | None:
-    """Reply to one input line, None for a notification or a response."""
-    # A bad line must not kill the server: 1mcp restarts it only a few times
-    try:
-        msg = json.loads(line)
-    except ValueError as e:
-        error = {"code": -32700, "message": f"Parse error: {e}"}
-        return {"jsonrpc": "2.0", "id": None, "error": error}
-    if not isinstance(msg, dict):
-        error = {"code": -32600, "message": "Invalid request"}
-        return {"jsonrpc": "2.0", "id": None, "error": error}
-    method = msg.get("method")
-    if method is None or "id" not in msg:
-        return None
-    try:
-        reply = dispatch(method, msg.get("params") or {})
-    except Exception as e:  # noqa: BLE001
-        log(f"{method} failed: {e!r}")
-        reply = {"error": {"code": -32603, "message": str(e)}}
-    return {"jsonrpc": "2.0", "id": msg["id"], **reply}
-
-
-def main() -> None:
-    out = sys.stdout.buffer
-    for line in sys.stdin.buffer:
-        if not line.strip():
-            continue
-        reply = handle(line)
-        if reply is not None:
-            out.write(json.dumps(reply).encode() + b"\n")
-            out.flush()
-
+server = Server("image_preview", TOOL, call_tool)
+handle = server.handle
 
 if __name__ == "__main__":
-    main()
+    server.main()

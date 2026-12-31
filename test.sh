@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the tests and linters of Hammerspoon, iTerm and Wox plugins, the
-# MCP Gateway, the OBS template and the agent hooks; see AGENTS.md.
+# MCP servers and gateway, the OBS template and agent hooks. See AGENTS.md.
 # Exits non-zero on the first failure.
 set -e
 cd "$(dirname "$0")"
@@ -28,8 +28,11 @@ py --with pytest --with pytest-timeout --with iterm2 pytest --quiet \
 echo "wox: pytest"
 py --with pytest --with pytest-timeout --with wox-plugin pytest --quiet -p no:cacheprovider --timeout 120 wox/tests
 
-echo "1mcp: pytest"
-py --with pytest --with pytest-timeout pytest --quiet -p no:cacheprovider --timeout 120 1mcp/tests
+for dir in 1mcp agents/mcp; do
+  echo "$dir: pytest"
+  py --with pytest --with pytest-timeout pytest --quiet -p no:cacheprovider \
+    --timeout 120 "$dir/tests"
+done
 
 # configure_macos.sh runs the script with the Python of macOS
 echo "obs: pytest"
@@ -45,8 +48,8 @@ hooks --with pytest --with pytest-timeout pytest --quiet -p no:cacheprovider \
 
 echo "python: ruff"
 # iTerm runs the scripts, so their shebangs need no executable bit.
-ruff check --quiet --extend-ignore EXE001 iterm wox 1mcp obs .claude/hooks agents/hooks
-ruff format --quiet --check iterm wox 1mcp obs .claude/hooks agents/hooks
+ruff check --quiet --extend-ignore EXE001 iterm wox 1mcp agents/mcp obs .claude/hooks agents/hooks
+ruff format --quiet --check iterm wox 1mcp agents/mcp obs .claude/hooks agents/hooks
 
 echo "python: mypy"
 # Run from the dirs, so the scripts' imports of each other resolve.
@@ -54,7 +57,9 @@ echo "python: mypy"
   py --with iterm2 --with mypy mypy --ignore-missing-imports *.py)
 (cd wox/plugins/single-file && \
   py --with wox-plugin --with mypy mypy --ignore-missing-imports *.py)
-(cd 1mcp && py --with mypy mypy *.py)
+for dir in 1mcp agents/mcp; do
+  (cd "$dir" && py --with mypy --with pytest mypy *.py tests)
+done
 (cd obs && py --with pytest --with mypy mypy template.py tests)
 (cd agents/hooks && hooks --with pytest --with mypy mypy bash.py tests)
 

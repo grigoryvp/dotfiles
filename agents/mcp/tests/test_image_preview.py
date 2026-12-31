@@ -184,8 +184,9 @@ def test_unknown_tool() -> None:
     assert call("tools/call", {"name": "nope"})["error"]["code"] == -32602
 
 
-def test_call_without_path() -> None:
-    result = call("tools/call", {"name": TOOL["name"]})["result"]
+@pytest.mark.parametrize("params", [{}, {"arguments": None}, {"arguments": {}}])
+def test_call_without_path(params: dict[str, Any]) -> None:
+    result = call("tools/call", {"name": TOOL["name"], **params})["result"]
     assert result["isError"] is True
     assert text(result) == "path must be a string"
 

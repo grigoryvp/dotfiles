@@ -264,6 +264,7 @@ Cadigan
 CADO
 Caeserius
 Cameria
+Candlemass
 CAPEX
 CAPSLOCK
 capsys
@@ -1150,6 +1151,7 @@ microcontroller
 microcontrollers
 Microk8s
 microspeak
+midgame
 midtones
 mihon
 mikefarah

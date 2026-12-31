@@ -4,5 +4,6 @@
   "cds": {"tab": "skills", "path": "~/skills"},
   "cdg": {"tab": "git", "path": "~/git"},
   "cdt": {"tab": "tools", "path": "~/tools"},
+  "cda": {"tab": "agents", "path": "~/agents"},
   "cdp": {"tab": "poe", "path": "~/poe"}
 }

@@ -2055,6 +2055,14 @@ configure() {
     echo "Not cloning tools since ssh keys are not uploaded"
   fi
 
+  if [ -e ~/agents ]; then
+    echo "Agents already cloned"
+  elif [ -e ~/.ssh/.uploaded_to_github ]; then
+    git clone git@github.com:grigoryvp/agents.git ~/agents
+  else
+    echo "Not cloning agents since ssh keys are not uploaded"
+  fi
+
   _clone_skills
 
   printf '#!/bin/sh\n. ~/dotfiles/shell-cfg.sh\n' > ~/.bashrc

@@ -226,6 +226,7 @@ class App {
 
     $this._getXiWindows();
     $this._getTools();
+    $this._getAgents();
     $this._getSkills();
 
     # Symlink PowerShel config file into PowerShell config dir.
@@ -936,6 +937,24 @@ class App {
     Write-Host "cloning tools into $dstDir";
     & git clone "git@github.com:grigoryvp/tools.git" $dstDir;
     if ($LASTEXITCODE -ne 0) { throw "Failed to clone tools" }
+  }
+
+
+  _getAgents() {
+    if ($this._isTest) { return; }
+    $dstDir = $this._path(@("~", "agents"));
+    if (Test-Path -Path "$dstDir") {
+      Write-Host "agents already cloned";
+      return;
+    }
+    $markerPath = $this._path(@("~", ".ssh", ".uploaded_to_github"));
+    if (-not (Test-Path -Path "$markerPath")) {
+      Write-Host "Not cloning agents since ssh keys are not uploaded";
+      return;
+    }
+    Write-Host "cloning agents into $dstDir";
+    & git clone "git@github.com:grigoryvp/agents.git" $dstDir;
+    if ($LASTEXITCODE -ne 0) { throw "Failed to clone agents" }
   }
 
 

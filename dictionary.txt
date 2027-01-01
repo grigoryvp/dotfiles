@@ -1478,6 +1478,7 @@ pyenv
 pyflakes
 Pygments
 Pylance
+pylock
 pymalloc
 pypi
 pyproject

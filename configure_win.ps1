@@ -6,7 +6,7 @@ function New-File() { New-Item -ItemType File -Force @args; }
 class App {
 
   #region Instance properties
-  $_ver = "1.0.25";
+  $_ver = "1.0.26";
   $_isTest = $false;
   $_isFull = $false;
   $_isUpdateEnv = $false;
@@ -31,6 +31,15 @@ class App {
   $_vk = @{
     cc_token = $null;
   };
+  # Selected in the menu, same as in configure_macos.sh
+  $_use = @{
+    passwords = $true;
+    tailscale = $true;
+    couchdb = $true;
+    etcd = $true;
+    anki = $true;
+    steam = $false;
+  };
   #endregion
 
 
@@ -41,6 +50,11 @@ class App {
     $this._isUpdateEnv = ($argList.Contains("--update-env"));
     # Do not touch private info like passwords, personal kb etc.
     $this._isPublic = ($argList.Contains("--public"));
+    if ($this._isPublic) {
+      foreach ($name in @("passwords", "tailscale", "couchdb", "etcd")) {
+        $this._use[$name] = $false;
+      }
+    }
     # Version-controlled dir with scripts, powershell config, passwords etc.
     $this._cfgDirLinux = "~/dotfiles";
     $this._cfgDir = $this._path(@("~", "dotfiles"));
@@ -93,6 +107,8 @@ class App {
       throw "Run this script as administrator";
     }
 
+    # Interactive
+    $this._selectComponents();
     # For 'Install-Module'
     Set-PSRepository -Name "PSGallery" -InstallationPolicy Trusted;
 
@@ -191,7 +207,7 @@ class App {
     $this._installApp("SQLite.SQLite");
     $this._configureWox();
  
-    if (-not $this._isPublic) {
+    if ($this._use.passwords) {
       $markerPath = $this._path(@("~", ".ssh", ".uploaded_to_github"));
       $sshUploaded = (Test-Path -Path "$markerPath");
       # Interactive.
@@ -207,18 +223,59 @@ class App {
       }
       # Re-clone with SSH keys
       $this._getFilesFromGit();
+      # Interactive
+      if ($this._use.couchdb) {
+        $this._writeEnvPassword("COUCHDB_PASSWORD", "couchdb");
+      }
+      if ($this._use.etcd) {
+        $this._writeEnvPassword("ETCD_PASSWORD", "etcd");
+      }
+      if ($this._use.tailscale) {
+        $this._writeEnvPassword("SCREEN_MCP_TOKEN", "screen-mcp");
+      }
+    }
+
+    if ($this._use.tailscale) {
       $this._installBinApp("Tailscale.Tailscale", $this._path(
         @($env:ProgramFiles, "Tailscale")));
-      # For couchdb-sync.sh
+      # For couchdb-sync.sh and etcd-sync.sh
       $this._installApp("MikeFarah.yq");
       # Interactive
-      $this._writeEnvPassword("COUCHDB_PASSWORD", "couchdb");
-      $this._writeEnvPassword("SCREEN_MCP_TOKEN", "screen-mcp");
-      # Interactive
+      $this._loginTailscale();
+    }
+    if ($this._use.couchdb) {
       $this._configureCouchdb();
-      $this._configureCouchdbSync();
-      $this._installApp("astral-sh.uv");
-      $this._configureScreenMcp();
+      # Peers for the sync are found via Tailscale
+      if ($this._use.tailscale) {
+        $this._serveTcp("CouchDB", @(5984));
+        $this._configureCouchdbSync();
+      }
+    }
+    if ($this._use.etcd) {
+      $this._installApp("etcd-io.etcd");
+      # Members of the cluster are found and talk via Tailscale
+      if ($this._use.tailscale) {
+        $this._serveTcp("etcd", @(2379, 2380));
+        $this._configureEtcd();
+      }
+      else {
+        Write-Host "etcd is installed but not configured: it needs Tailscale";
+      }
+    }
+    if ($this._use.tailscale) {
+      if ($this._envPassword("SCREEN_MCP_TOKEN")) {
+        $this._installApp("astral-sh.uv");
+        $this._configureScreenMcp();
+      }
+      else {
+        Write-Host "Skipping screen-mcp: its token is not loaded";
+      }
+    }
+    if ($this._use.anki) {
+      $this._installApp("Anki.Anki");
+    }
+    if ($this._use.steam) {
+      $this._installApp("Valve.Steam");
     }
 
     # After additional files are received
@@ -369,6 +426,53 @@ class App {
     }
     else {
       Write-Host $this._POST_INSTALL_MSG;
+      # Last, otherwise lost in the output above
+      if ($this._use.etcd -and $this._use.tailscale) {
+        $this._checkEtcd();
+      }
+    }
+  }
+
+
+  # Sets $_use to the selected components
+  _selectComponents() {
+    if ($this._isTest) { return; }
+    $items = @(
+      @("passwords", "Load passwords"),
+      @("tailscale", "Tailscale (with screen MCP)"),
+      @("couchdb", "CouchDB (sync needs Tailscale)"),
+      @("etcd", "etcd (adds to cluster)"),
+      @("anki", "Anki"),
+      @("steam", "Steam")
+    );
+    Write-Host "Select what to set up: number to toggle, space to continue";
+    while ($true) {
+      for ($i = 0; $i -lt $items.Count; $i++) {
+        $mark = " ";
+        if ($this._use[$items[$i][0]]) { $mark = "x"; }
+        Write-Host "  $($i + 1) [$mark] $($items[$i][1])";
+      }
+      $key = "";
+      while ($key -notmatch "^[ 1-$($items.Count)]$") {
+        $key = [string][System.Console]::ReadKey($true).KeyChar;
+      }
+      if ($key -eq " ") { break; }
+      $name = $items[[int]$key - 1][0];
+      $this._use[$name] = -not $this._use[$name];
+      # Back to the first item to redraw the list in place
+      Write-Host -NoNewLine "$([char]27)[$($items.Count)A";
+    }
+
+    # A previous run may have saved the passwords
+    if (-not $this._use.passwords) {
+      if ($this._use.couchdb -and -not $this._envPassword("COUCHDB_PASSWORD")) {
+        Write-Host "Skipping CouchDB: its password is not loaded";
+        $this._use.couchdb = $false;
+      }
+      if ($this._use.etcd -and -not $this._envPassword("ETCD_PASSWORD")) {
+        Write-Host "Skipping etcd: its password is not loaded";
+        $this._use.etcd = $false;
+      }
     }
   }
 
@@ -588,6 +692,8 @@ class App {
     # May hang: https://gitlab.com/gitlab-org/gitlab/-/issues/499350
     Write-Host "git clone $uri $tmpDirName";
     & git clone --quiet "$uri" "$tmpDirName";
+    # The current dir is removed below
+    if ($LASTEXITCODE -ne 0) { throw "Failed to clone dotfiles" }
     # Replace HTTP git config with SSH one, if any.
     Write-Host "Removing current dir $($this._cfgDir)"
     Remove-Item "$($this._cfgDir)" -Recurse -Force;
@@ -783,15 +889,14 @@ class App {
     #  powershell throws the NativeCommandError exception if program output
     #  to stderr (redirect does not help).
     $ErrorActionPreference = "SilentlyContinue";
-    $ret = $null;
     # -s to show protected attribute (password) as clear text.
-    $ret = $(
-      Write-Output $this._pass |
-      keepassxc-cli show -s $this._keepassdb $record --attributes $attr
-      2>$null
-    );
+    $ret = $this._pass |
+      & keepassxc-cli show -s $this._keepassdb $record --attributes $attr 2>$null;
+    $code = $LASTEXITCODE;
     $ErrorActionPreference = "Stop";
-    if (-not $?) { throw "keepassxc-cli failed" }
+    if ($code -ne 0) {
+      throw "Wrong KeePass password or no '$attr' in the '$record' entry";
+    }
     return $ret;
   }
 
@@ -923,32 +1028,44 @@ class App {
         "see $dir\couchdb.log";
     }
 
+    Write-Host "CouchDB configured";
+  }
+
+
+  # Interactive
+  _loginTailscale() {
+    if ($this._isTest) { return; }
     while ($true) {
       & tailscale status;
       if ($LASTEXITCODE -eq 0) { break; }
       $this._prompt("Log in to Tailscale via its tray icon, then press any key");
     }
-    # Kept by Tailscale across restarts
-    & tailscale serve --bg --tcp 5984 tcp://127.0.0.1:5984;
-    if ($LASTEXITCODE -ne 0) { throw "Failed to serve CouchDB via Tailscale" }
-    Write-Host "CouchDB configured";
   }
 
 
-  # Runs couchdb-sync.sh with the shell and curl of Git for Windows
-  _configureCouchdbSync() {
+  # Forwards tailnet ports to the same ports on localhost
+  _serveTcp($name, [array] $ports) {
     if ($this._isTest) { return; }
-    $name = "couchdb-sync";
+    foreach ($port in $ports) {
+      # Kept by Tailscale across restarts
+      & tailscale serve --bg --tcp $port "tcp://127.0.0.1:$port";
+      if ($LASTEXITCODE -ne 0) { throw "Failed to serve $name via Tailscale" }
+    }
+    Write-Host "$name served via Tailscale";
+  }
 
+
+  # Runs a script from the config dir every minute, unless it is still
+  # running, with the shell and curl of Git for Windows
+  _registerShTask($name, $file, $scriptArgs, $log, [TimeSpan] $timeLimit) {
     # Git for Windows checks out CRLF until git-cfg.toml is in use
-    $script = $this._path(@($this._cfgDir, "couchdb-sync.sh"));
+    $script = $this._path(@($this._cfgDir, $file));
     $text = [IO.File]::ReadAllText($script);
     if ($text.Contains("`r")) {
       [IO.File]::WriteAllText($script, $text.Replace("`r", ""));
     }
 
-    $cmd = "sh ~/dotfiles/couchdb-sync.sh";
-    $cmd += " >> ~/AppData/Local/couchdb-sync.log 2>&1";
+    $cmd = "sh ~/dotfiles/$file $scriptArgs >> ~/AppData/Local/$log 2>&1";
     $argmap = @{
       Execute = $this._path(@($env:ProgramFiles, "Git", "bin", "sh.exe"))
       Argument = "-c `"$cmd`""
@@ -961,12 +1078,46 @@ class App {
     $principal = New-ScheduledTaskPrincipal `
       -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U;
     $settings = New-ScheduledTaskSettingsSet `
-      -ExecutionTimeLimit (New-TimeSpan -Minutes 10) `
+      -MultipleInstances IgnoreNew `
+      -ExecutionTimeLimit $timeLimit `
       -AllowStartIfOnBatteries `
       -DontStopIfGoingOnBatteries;
     Register-ScheduledTask -TaskName $name -Action $action `
       -Trigger $trigger -Principal $principal -Settings $settings -Force;
+  }
+
+
+  _configureCouchdbSync() {
+    if ($this._isTest) { return; }
+    $this._registerShTask("couchdb-sync", "couchdb-sync.sh", "",
+      "couchdb-sync.log", (New-TimeSpan -Minutes 10));
     Write-Host "CouchDB sync configured";
+  }
+
+
+  # Two tasks: etcd itself, which has no config and exits until the device is
+  # in a cluster, and the sync, which joins the cluster and writes the config.
+  # See specs/etcd-sync.spec.md
+  _configureEtcd() {
+    if ($this._isTest) { return; }
+    $this._registerShTask("etcd", "etcd-sync.sh", "run",
+      "etcd.log", [TimeSpan]::Zero);
+    $this._registerShTask("etcd-sync", "etcd-sync.sh", "",
+      "etcd-sync.log", (New-TimeSpan -Minutes 10));
+    Write-Host "etcd configured, joins the cluster in background, see",
+      "$env:LOCALAPPDATA\etcd-sync.log";
+  }
+
+
+  # Tells how to create a cluster if there is none
+  _checkEtcd() {
+    # Winget changes the user PATH, but not the one of this session
+    $userPath = [Environment]::GetEnvironmentVariable("Path", "User");
+    $env:PATH = "${env:PATH};$userPath";
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
+    $sh = $this._path(@($env:ProgramFiles, "Git", "bin", "sh.exe"));
+    # Output of a command is not shown from a method otherwise
+    & $sh -c "sh ~/dotfiles/etcd-sync.sh check" | Out-Host;
   }
 
 
@@ -1052,7 +1203,6 @@ class App {
       catch {
         if ($_.Exception.Response.StatusCode -eq 422) {
           Write-Host "ssh key already added to GitHub";
-          New-File -Path .ssh -Name $marker;
         }
         elseif ($_.Exception.Response.StatusCode -eq 401) {
           # TODO: try to upload via auth token.
@@ -1135,11 +1285,12 @@ class App {
     $fontName = "JetBrainsMono";
     Write-Host "Cloning nerd-fonts into $path";
     & git clone --quiet --depth 1 --filter=blob:none --sparse $uri $path;
-    Set-Location $path;
+    Push-Location $path;
     Write-Host "Checking out files for $fontName";
     & git sparse-checkout add "patched-fonts/$fontName";
     Write-Host "Installing $fontName";
     & "./install.ps1" $fontName;
+    Pop-Location;
   }
 
 
@@ -1397,8 +1548,8 @@ class App {
     ));
     $dstFileName = "config.txt";
     $dstPath = $this._path(@($dstDir, $dstFileName));
-    if (Test-Path -Path "$dstFileName") {
-      Remove-Item "$dstFileName" -Recurse -Force;
+    if (Test-Path -Path "$dstPath") {
+      Remove-Item "$dstPath" -Recurse -Force;
     }
     Write-Host "Creating hardlink $srcPath => $dstPath";
     New-Hardlink -Path "$dstDir" -Name "$dstFileName" -Value "$srcPath";

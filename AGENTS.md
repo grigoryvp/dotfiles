@@ -86,7 +86,7 @@ installed by `configure_macos.sh`, `configure_linux.sh` and
 
 Joins the device to the etcd cluster of the online tailnet devices of the
 same user. Implemented according to `specs/etcd-sync.spec.md` in
-`etcd-sync.sh`, installed by `configure_macos.sh`.
+`etcd-sync.sh`, installed by `configure_macos.sh` and `configure_win.ps1`.
 
 ## Tools
 

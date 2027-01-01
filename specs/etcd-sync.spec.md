@@ -12,14 +12,20 @@ anew.
 - **Creation** (`etcd-sync.sh create`): by hand, once for all devices.
 - **macOS**: LaunchAgents `local.etcd` and `local.etcd-sync` (every 60 s)
   from `configure_macos.sh`, logs `etcd.log` and `etcd-sync.log` in
-  `~/Library/Logs`. Linux and Windows are not supported yet.
+  `~/Library/Logs`.
+- **Windows**: scheduled tasks `etcd` and `etcd-sync` (every 60 s) from
+  `configure_win.ps1`, run with the shell of Git for Windows, logs `etcd.log`
+  and `etcd-sync.log` in `~/AppData/Local`. The sync has no right to start
+  other tasks: it only stops etcd, and the `etcd` task starts it again.
+- Linux is not supported yet.
 
 ## Design
 
 - **Creation is never automatic**: a device that sees no peers would create a
   second cluster with its own leader. It waits instead. `create` refuses if
-  etcd answers on any online device. `configure_macos.sh` ends with
-  `etcd-sync.sh check`, which shows the command if no cluster is found.
+  etcd answers on any online device. The configuration scripts
+  end with `etcd-sync.sh check`, which shows the command if no cluster is
+  found.
 - **Peers**: the same as in [CouchDB Sync](couchdb-sync.spec.md), online
   tailnet devices with the `UserID` of `Self`.
 - **Addresses**: etcd listens on localhost, Tailscale forwards the tailnet

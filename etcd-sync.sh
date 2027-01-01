@@ -3,6 +3,8 @@
 # same user, see specs/etcd-sync.spec.md. One pass per run.
 # "etcd-sync.sh create" creates the cluster, once for all devices.
 # "etcd-sync.sh check" only tells how to do it if there is no cluster.
+# "etcd-sync.sh run" runs etcd itself if this device is in a cluster, used
+# on Windows, where the scheduled task "etcd" repeats it every minute.
 
 set -u
 
@@ -11,6 +13,16 @@ DATA="$HOME/.local/share/etcd"
 STATE="$HOME/.config/etcd/last-message"
 LABEL=local.etcd
 MAX_MEMBERS=5
+
+# The shell of Git for Windows, which should not "fix" arguments with slashes
+windows=
+command -v cygpath >/dev/null && windows=1
+export MSYS2_ARG_CONV_EXCL='*'
+
+# Path for programs that are not a part of the shell
+_native() {
+  if [ -n "$windows" ]; then cygpath -m "$1"; else printf '%s\n' "$1"; fi
+}
 
 _log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') $*"
@@ -68,12 +80,27 @@ _enable_auth() {
 _drop_cluster() {
   # Without the config the agent does not start etcd again
   rm -f "$CONF"
-  launchctl kill SIGKILL "gui/$(id -u)/$LABEL"
+  _kill_etcd
   rm -rf "$DATA"
 }
 
+_kill_etcd() {
+  if [ -n "$windows" ]; then
+    taskkill /F /IM etcd.exe >/dev/null 2>&1
+    # Its files are locked until it is gone
+    sleep 2
+  else
+    launchctl kill SIGKILL "gui/$(id -u)/$LABEL"
+  fi
+}
+
 _start_etcd() {
-  launchctl kickstart -k "gui/$(id -u)/$LABEL"
+  if [ -n "$windows" ]; then
+    # The scheduled task starts it again within a minute
+    _kill_etcd
+  else
+    launchctl kickstart -k "gui/$(id -u)/$LABEL"
+  fi
 }
 
 # Usage: _write_conf initial_cluster new|existing
@@ -83,7 +110,7 @@ _write_conf() {
   # Timeouts are above the defaults of 100 and 1000 ms because of Wi-Fi.
   cat > "$CONF" <<END
 name: $self
-data-dir: $DATA
+data-dir: $(_native "$DATA")
 listen-client-urls: http://127.0.0.1:2379
 listen-peer-urls: http://127.0.0.1:2380
 advertise-client-urls: http://$ip:2379
@@ -98,8 +125,15 @@ log-level: warn
 END
 }
 
+if [ "${1:-}" = run ]; then
+  [ -e "$CONF" ] || exit 0
+  etcd --config-file "$(_native "$CONF")"
+  exit $?
+fi
+
 command -v etcdctl >/dev/null || { echo "❌ No etcdctl" >&2; exit 1; }
-pass=$(sed -n 's/^export ETCD_PASSWORD=//p' ~/.env 2>/dev/null)
+# A file edited by hand on Windows may have CRLF
+pass=$(sed -n 's/^export ETCD_PASSWORD=//p' ~/.env 2>/dev/null | tr -d '\r')
 if [ -z "$pass" ]; then
   echo "❌ No ETCD_PASSWORD in ~/.env" >&2
   exit 1
@@ -167,7 +201,7 @@ if [ "${1:-}" = create ]; then
   fi
   i=0
   until _etcdctl 127.0.0.1 endpoint health >/dev/null 2>&1; do
-    if [ $i -ge 30 ]; then
+    if [ $i -ge 90 ]; then
       _drop_cluster
       echo "❌ etcd did not start, see its log" >&2
       exit 1
@@ -185,12 +219,12 @@ if [ "${1:-}" = create ]; then
 elif [ "${1:-}" = check ]; then
   if [ -z "$seen" ] && ! [ -d "$DATA/member" ]; then
     echo "⚠️ No etcd cluster found on online devices. If this is the first" \
-      "device, create it:"
+      "device, create it${windows:+ in Git Bash}:"
     echo "  sh ~/dotfiles/etcd-sync.sh create"
   fi
   exit 0
 elif [ $# -gt 0 ]; then
-  echo "Usage: etcd-sync.sh [create|check]" >&2
+  echo "Usage: etcd-sync.sh [create|check|run]" >&2
   exit 1
 fi
 

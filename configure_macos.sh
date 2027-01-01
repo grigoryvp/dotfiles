@@ -29,6 +29,7 @@ _select_components() {
   use_couchdb=1
   use_telemost=1
   use_anki=1
+  use_steam=
   use_sketch=
   echo "Select what to set up: number to toggle, space to continue"
   while :; do
@@ -37,19 +38,21 @@ _select_components() {
     printf '  3 [%1s] CouchDB (sync needs Tailscale)\n' "${use_couchdb:+x}"
     printf '  4 [%1s] Telemost\n' "${use_telemost:+x}"
     printf '  5 [%1s] Anki\n' "${use_anki:+x}"
-    printf '  6 [%1s] Sketch\n' "${use_sketch:+x}"
-    _wait_key "123456 "
+    printf '  6 [%1s] Steam\n' "${use_steam:+x}"
+    printf '  7 [%1s] Sketch\n' "${use_sketch:+x}"
+    _wait_key "1234567 "
     case "$key" in
       1) use_passwords=$([ -n "$use_passwords" ] || echo 1) ;;
       2) use_tailscale=$([ -n "$use_tailscale" ] || echo 1) ;;
       3) use_couchdb=$([ -n "$use_couchdb" ] || echo 1) ;;
       4) use_telemost=$([ -n "$use_telemost" ] || echo 1) ;;
       5) use_anki=$([ -n "$use_anki" ] || echo 1) ;;
-      6) use_sketch=$([ -n "$use_sketch" ] || echo 1) ;;
+      6) use_steam=$([ -n "$use_steam" ] || echo 1) ;;
+      7) use_sketch=$([ -n "$use_sketch" ] || echo 1) ;;
       *) break ;;
     esac
     # Back to the first item to redraw the list in place
-    printf '\033[6A'
+    printf '\033[7A'
   done
   # A previous run may have saved the password
   if [ -n "$use_couchdb" ] && [ -z "$use_passwords" ] \
@@ -235,7 +238,6 @@ fzf
 claude-code
 codex
 antigravity-cli
-steam
 ollama
 libreoffice
 gh
@@ -870,6 +872,7 @@ _dock_app_selected() {
   case "$1" in
     */Tailscale.app) [ -n "$use_tailscale" ] ;;
     */"Yandex Telemost.app") [ -n "$use_telemost" ] ;;
+    */Steam.app) [ -n "$use_steam" ] ;;
     */Sketch.app) [ -n "$use_sketch" ] ;;
     */Anki.app) [ -n "$use_anki" ] ;;
   esac
@@ -2030,6 +2033,9 @@ configure() {
   fi
   if [ -n "$use_couchdb" ]; then
     _brew_install couchdb
+  fi
+  if [ -n "$use_steam" ]; then
+    _brew_install steam
   fi
   if [ -n "$use_sketch" ]; then
     _brew_install sketch

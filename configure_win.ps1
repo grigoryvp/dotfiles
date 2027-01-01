@@ -86,6 +86,13 @@ class App {
 
   configure() {
     Write-Host "Running configuration script v$($this._ver)";
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent();
+    $principal = [Security.Principal.WindowsPrincipal]::new($id);
+    $role = [Security.Principal.WindowsBuiltInRole]::Administrator;
+    if (-not $principal.IsInRole($role)) {
+      throw "Run this script as administrator";
+    }
+
     # For 'Install-Module'
     Set-PSRepository -Name "PSGallery" -InstallationPolicy Trusted;
 

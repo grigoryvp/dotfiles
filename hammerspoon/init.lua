@@ -10,6 +10,8 @@ hs.window.animationDuration = 0
 
 -- The symbol picker toggles its hotkeys on every use, each logged at "info"
 hs.hotkey.setLogLevel("warning")
+-- Warns on each keystroke of a latin letter while a Russian layout is active
+hs.keycodes.log.setLogLevel("error")
 
 function onReadlinkExit(exitCode, stdOut, _)
   local loadSec = os.time()

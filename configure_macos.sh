@@ -2530,6 +2530,10 @@ configure() {
 
   kdbx_pass=
   echo "✅ configuration complete"
+  # Last, otherwise lost in the output above
+  if [ -n "$use_etcd" ] && [ -n "$use_tailscale" ]; then
+    PATH="/opt/homebrew/bin:$PATH" sh ~/dotfiles/etcd-sync.sh check
+  fi
 }
 
 if [ "$1" = "--test" ]; then

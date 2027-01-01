@@ -2,6 +2,7 @@
 # Joins this device to the etcd cluster of the online tailnet devices of the
 # same user, see specs/etcd-sync.spec.md. One pass per run.
 # "etcd-sync.sh create" creates the cluster, once for all devices.
+# "etcd-sync.sh check" only tells how to do it if there is no cluster.
 
 set -u
 
@@ -181,8 +182,15 @@ if [ "${1:-}" = create ]; then
   fi
   _log_state "created the cluster on $self"
   exit 0
+elif [ "${1:-}" = check ]; then
+  if [ -z "$seen" ] && ! [ -d "$DATA/member" ]; then
+    echo "⚠️ No etcd cluster found on online devices. If this is the first" \
+      "device, create it:"
+    echo "  sh ~/dotfiles/etcd-sync.sh create"
+  fi
+  exit 0
 elif [ $# -gt 0 ]; then
-  echo "Usage: etcd-sync.sh [create]" >&2
+  echo "Usage: etcd-sync.sh [create|check]" >&2
   exit 1
 fi
 

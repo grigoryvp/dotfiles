@@ -18,7 +18,8 @@ anew.
 
 - **Creation is never automatic**: a device that sees no peers would create a
   second cluster with its own leader. It waits instead. `create` refuses if
-  etcd answers on any online device.
+  etcd answers on any online device. `configure_macos.sh` ends with
+  `etcd-sync.sh check`, which shows the command if no cluster is found.
 - **Peers**: the same as in [CouchDB Sync](couchdb-sync.spec.md), online
   tailnet devices with the `UserID` of `Self`.
 - **Addresses**: etcd listens on localhost, Tailscale forwards the tailnet

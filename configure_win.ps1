@@ -67,7 +67,6 @@ class App {
         * Map Mouse4 => 'change movement to scroll' with setings:
           * Sensitivity 1
           * Invert axis
-      - Install "taskbar on top" and "taskbar styler" via WindHawk
       - Disable adaptive contrast for the built-in Intel GPU, if any
       - "Change Proxy Settings", Turn off "Automatically Detect Settings"
       - Add C-S-4-5-6 as en-ru-js hotkeys in Time/Lang/Typing/Advanced/Keys
@@ -198,7 +197,6 @@ class App {
     # this._installLocationApp("NirSoft.BatteryInfoView", "")
     # $this._configureBatteryInfoView();
     $this._installApp("strayge.tray-monitor");
-    $this._installApp("windhawk");
     # Task manager
     $this._installApp("Ray-lea.Argus");
     # Portable exe; _configureWox starts it once to create the settings db

@@ -1563,6 +1563,9 @@ addRemap(["rctrl", "app", app], ["ctrl"], "enter", ["shift"])
 ;;  Single rctrl (enter) press => enter (with mods)
 addRemap("rctrl", ["ctrl"], "enter", ["ctrl"])
 addRemap("rctrl", ["shift"], "enter", ["shift"])
+;;  Single rctrl (enter) press => newline in WindowsTerminal, m3 submits
+app := "WindowsTerminal.exe"
+addRemap(["rctrl", "app", app], ["alone"], "enter", ["shift"])
 addRemap("rctrl", ["alone"], "enter")
 
 ;;  Single lctrl (tab) press => tab (with mods)

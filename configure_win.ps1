@@ -200,9 +200,9 @@ class App {
     # Task manager
     $this._installApp("Ray-lea.Argus");
     # Portable exe; _configureWox starts it once to create the settings db
-    $this._installApp("Wox.Wox");
+    $this._installMachineApp("Wox.Wox");
     # For the wox-settings.sql import
-    $this._installApp("SQLite.SQLite");
+    $this._installMachineApp("SQLite.SQLite");
     $this._configureWox();
  
     if ($this._use.passwords) {
@@ -237,7 +237,7 @@ class App {
       $this._installBinApp("Tailscale.Tailscale", $this._path(
         @($env:ProgramFiles, "Tailscale")));
       # For couchdb-sync.sh and etcd-sync.sh
-      $this._installApp("MikeFarah.yq");
+      $this._installMachineApp("MikeFarah.yq");
       # Interactive
       $this._loginTailscale();
     }
@@ -262,7 +262,7 @@ class App {
     }
     if ($this._use.tailscale) {
       if ($this._envPassword("SCREEN_MCP_TOKEN")) {
-        $this._installApp("astral-sh.uv");
+        $this._installMachineApp("astral-sh.uv");
         $this._configureScreenMcp();
       }
       else {
@@ -503,6 +503,19 @@ class App {
     }
     Write-Host "Installing $appName"
     & winget install --silent $appName;
+    if ($LASTEXITCODE -ne 0) { throw "Failed to install $appName" }
+  }
+
+
+  # Winget refuses to install portable apps in user scope when elevated
+  _installMachineApp($appName) {
+    if ($this._isTest) { return; }
+    if ($this._isAppStatusInstalled($appName)) {
+      Write-Host "$appName is already installed";
+      return;
+    }
+    Write-Host "Installing $appName for all users"
+    & winget install --silent --scope machine $appName;
     if ($LASTEXITCODE -ne 0) { throw "Failed to install $appName" }
   }
 
@@ -1125,9 +1138,8 @@ class App {
     $name = "screen-mcp";
     # A running program locks its files
     Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue;
-    # Winget adds Links to the user PATH, but not to this session. Installed
-    # without the right to create symlinks, uv is in PATH by its own dir.
-    $links = $this._path(@($env:LOCALAPPDATA, "Microsoft", "WinGet", "Links"));
+    # Winget adds Links to the machine PATH, but not to this session
+    $links = $this._path(@($env:ProgramFiles, "WinGet", "Links"));
     $env:PATH = "${env:PATH};$links";
     $uv = (Get-Command "uv.exe").Source;
     $project = $this._path(@($this._cfgDir, "tools"));
@@ -1560,8 +1572,8 @@ class App {
   # EnableAutostart@windows to HKCU Run itself.
   _configureWox() {
     if ($this._isTest) { return; }
-    # Winget adds Links to the user PATH, but not to this session
-    $links = $this._path(@($env:LOCALAPPDATA, "Microsoft", "WinGet", "Links"));
+    # Winget adds Links to the machine PATH, but not to this session
+    $links = $this._path(@($env:ProgramFiles, "WinGet", "Links"));
     $woxExe = $this._path(@($links, "wox-windows-amd64.exe"));
     $sqliteExe = $this._path(@($links, "sqlite3.exe"));
     foreach ($exe in @($woxExe, $sqliteExe)) {

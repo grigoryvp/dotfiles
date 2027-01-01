@@ -22,6 +22,38 @@ _press_space() {
   _wait_key " "
 }
 
+# Sets $use_* to 1 for the selected components and to "" for the rest
+_select_components() {
+  use_passwords=1
+  use_tailscale=1
+  use_telemost=1
+  use_couchdb=1
+  echo "Select what to set up: number to toggle, space to continue"
+  while :; do
+    printf '  1 [%1s] Load passwords\n' "${use_passwords:+x}"
+    printf '  2 [%1s] Tailscale (with screen sharing)\n' "${use_tailscale:+x}"
+    printf '  3 [%1s] Telemost\n' "${use_telemost:+x}"
+    printf '  4 [%1s] CouchDB (sync needs Tailscale)\n' "${use_couchdb:+x}"
+    _wait_key "1234 "
+    case "$key" in
+      1) use_passwords=$([ -n "$use_passwords" ] || echo 1) ;;
+      2) use_tailscale=$([ -n "$use_tailscale" ] || echo 1) ;;
+      3) use_telemost=$([ -n "$use_telemost" ] || echo 1) ;;
+      4) use_couchdb=$([ -n "$use_couchdb" ] || echo 1) ;;
+      *) break ;;
+    esac
+    # Back to the first item to redraw the list in place
+    printf '\033[4A'
+  done
+  # A previous run may have saved the password
+  if [ -n "$use_couchdb" ] && [ -z "$use_passwords" ] \
+    && ! grep -q '^export COUCHDB_PASSWORD=.' ~/.env 2>/dev/null
+  then
+    echo "⚠️ Skipping CouchDB: its password is not loaded"
+    use_couchdb=
+  fi
+}
+
 # Usage: _merge_dir src dst
 # Moves entries missing in dst, leaves conflicting ones in src
 _merge_dir() {
@@ -199,7 +231,6 @@ codex
 antigravity-cli
 steam
 ollama
-yandextelemost
 libreoffice
 gh
 glab
@@ -208,7 +239,6 @@ glow
 protobuf
 protoc-gen-go
 lexfrei/tap/mcp-tg
-couchdb
 sketch
 anki
 EOF
@@ -370,7 +400,9 @@ _login_items() {
 # TCC dialog, and the event itself gives up after two minutes: unattended, the
 # dialog goes unnoticed and the login item calls later in the script fail.
 _request_automation_access() {
-  echo "For non-secure install touch ~/.ssh/.uploaded_to_github"
+  if [ -n "$use_passwords" ]; then
+    echo "For non-secure install touch ~/.ssh/.uploaded_to_github"
+  fi
   _press_space "Press space and confirm the System Events Control access"
   if ! _login_items >/dev/null 2>&1; then
     echo "❌ Error" >&2
@@ -830,9 +862,16 @@ _dock_settled() {
   return 1
 }
 
+_dock_app_selected() {
+  case "$1" in
+    */Tailscale.app) [ -n "$use_tailscale" ] ;;
+    */"Yandex Telemost.app") [ -n "$use_telemost" ] ;;
+  esac
+}
+
 _configure_dock_tiles() {
   missing=$(_dock_apps | while IFS= read -r app; do
-    [ -e "$app" ] || echo "  $app"
+    if ! [ -e "$app" ] && _dock_app_selected "$app"; then echo "  $app"; fi
   done)
   if [ -n "$missing" ]; then
     echo "⚠️ Not adding Dock tiles for apps that are not installed:" >&2
@@ -1509,6 +1548,14 @@ _write_env_password() {
 _write_env_secrets() {
   touch ~/.env
   chmod 600 ~/.env
+  # Without a key the AnkiMCP add-on serves any local process
+  if ! grep -q '^export ANKIMCP_API_KEY=' ~/.env; then
+    printf 'export ANKIMCP_API_KEY=%s\n' "$(openssl rand -hex 32)" >> ~/.env
+  fi
+  if [ -z "$use_passwords" ]; then
+    echo "Not writing secrets to ~/.env since passwords are not loaded"
+    return 0
+  fi
   if ! grep -q '^export TELEGRAM_APP_ID=' ~/.env; then
     _kdbx_unlock
     out=$(_kdbx_show Telegram --attributes api_id --attributes api_hash)
@@ -1531,12 +1578,10 @@ _write_env_secrets() {
     fi
     printf 'export VK_SHORTENER_TOKEN=%s\n' "$token" >> ~/.env
   fi
-  # Without a key the AnkiMCP add-on serves any local process
-  if ! grep -q '^export ANKIMCP_API_KEY=' ~/.env; then
-    printf 'export ANKIMCP_API_KEY=%s\n' "$(openssl rand -hex 32)" >> ~/.env
+  if [ -n "$use_couchdb" ]; then
+    # Computers replicate with each other
+    _write_env_password COUCHDB_PASSWORD couchdb
   fi
-  # Computers replicate with each other
-  _write_env_password COUCHDB_PASSWORD couchdb
   _write_env_password SCREEN_MCP_TOKEN screen-mcp
 }
 
@@ -1612,6 +1657,10 @@ EOF
     i=$((i+1))
   done
   pass=
+  echo "CouchDB configured"
+}
+
+_serve_couchdb() {
   # The cask does not add the cli to PATH
   ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
   until TAILSCALE_BE_CLI=1 "$ts" status >/dev/null 2>&1; do
@@ -1625,7 +1674,7 @@ EOF
     echo "❌ Failed to serve CouchDB via Tailscale, aborting" >&2
     exit 1
   fi
-  echo "CouchDB configured"
+  echo "CouchDB served via Tailscale"
 }
 
 _configure_couchdb_sync() {
@@ -1681,6 +1730,10 @@ _configure_mcp_tg() {
   # Keychain item written by "mcp-tg login"
   if security find-generic-password -s mcp-tg >/dev/null 2>&1; then
     echo "mcp-tg already logged in"
+    return 0
+  fi
+  if [ -z "$use_passwords" ]; then
+    echo "Not logging in mcp-tg since passwords are not loaded"
     return 0
   fi
   echo "Log in to Telegram (+88804175396) for mcp-tg"
@@ -1901,7 +1954,8 @@ test() {
 }
 
 configure() {
-  # Goes first so every later sudo takes a fingerprint
+  _select_components
+  # Goes before the rest so every later sudo takes a fingerprint
   _enable_sudo_touch_id
   # Before the hint below: a new key drops the upload marker
   _generate_ssh_key
@@ -1940,7 +1994,9 @@ configure() {
   sudo pmset -a sleep 0
   # "Slightly dim the display on battery"
   sudo pmset -b lessbright 0
-  _configure_screen_sharing
+  if [ -n "$use_tailscale" ]; then
+    _configure_screen_sharing
+  fi
 
   # requires fda
   # _configure_safari
@@ -1956,10 +2012,19 @@ configure() {
   _brew_install --build-from-source libgpg-error
   # The "docker" and "tailscale" casks were renamed: those names now belong to
   # cli-only formulae
-  _brew_install --cask docker-desktop tailscale-app
-  # Remote Screen Sharing goes via Tailscale, which runs only after login
-  _add_login_item Tailscale /Applications/Tailscale.app
+  _brew_install --cask docker-desktop
+  if [ -n "$use_tailscale" ]; then
+    _brew_install --cask tailscale-app
+    # Remote Screen Sharing goes via Tailscale, which runs only after login
+    _add_login_item Tailscale /Applications/Tailscale.app
+  fi
   _brew_install_packages
+  if [ -n "$use_telemost" ]; then
+    _brew_install yandextelemost
+  fi
+  if [ -n "$use_couchdb" ]; then
+    _brew_install couchdb
+  fi
   _unquarantine_fonts
 
   # Need to check for network issues
@@ -2028,6 +2093,8 @@ configure() {
 
   if [ -e ~/.ssh/.uploaded_to_github ]; then
     echo "SSH key already uploaded to GitHub"
+  elif [ -z "$use_passwords" ]; then
+    echo "Not uploading SSH key to GitHub since passwords are not loaded"
   else
     _kdbx_unlock
     echo "Sign in to GitHub via Chrome as $(_kdbx_show github \
@@ -2092,7 +2159,7 @@ configure() {
   fi
   # Seatbelt rejects a symlink in the writable visualizations path.
   if [ -L ~/.codex ]; then
-    echo "Migrate ~/.codex to a real directory before setup" >&2
+    echo "❌ Migrate ~/.codex to a real directory before setup, aborting" >&2
     exit 1
   fi
   mkdir -p ~/.codex
@@ -2100,7 +2167,7 @@ configure() {
   if [ ! -e ~/.codex/hooks.json ] && [ ! -L ~/.codex/hooks.json ]; then
     ln -s ~/dotfiles/agents/hooks/codex.json ~/.codex/hooks.json || exit 1
   elif [ "$(readlink ~/.codex/hooks.json)" != "$HOME/dotfiles/agents/hooks/codex.json" ]; then
-    echo "Merge ~/dotfiles/agents/hooks/codex.json into existing ~/.codex/hooks.json" >&2
+    echo "⚠️ Merge ~/dotfiles/agents/hooks/codex.json into existing ~/.codex/hooks.json" >&2
   fi
   _link_dir ~/dotfiles/.claude/commands ~/.codex/prompts
   for file in ~/.codex/AGENTS.md ~/.codex/user-config.toml; do
@@ -2195,14 +2262,22 @@ configure() {
   _add_login_item Wox /Applications/Wox.app
   open -a Wox
 
-  _configure_telemost
+  if [ -n "$use_telemost" ]; then
+    _configure_telemost
+  fi
   _configure_vlc
   _install_obs_shaderfilter
   _configure_obs
 
   _write_env_secrets
-  _configure_couchdb
-  _configure_couchdb_sync
+  if [ -n "$use_couchdb" ]; then
+    _configure_couchdb
+    # Peers for the sync are found via Tailscale
+    if [ -n "$use_tailscale" ]; then
+      _serve_couchdb
+      _configure_couchdb_sync
+    fi
+  fi
   _configure_mcp_tg
   _configure_sketch
   _configure_anki

@@ -250,7 +250,7 @@ class App {
       }
     }
     if ($this._use.etcd) {
-      $this._installApp("etcd-io.etcd");
+      $this._installMachineApp("etcd-io.etcd");
       # Members of the cluster are found and talk via Tailscale
       if ($this._use.tailscale) {
         $this._serveTcp("etcd", @(2379, 2380));

@@ -1,0 +1,298 @@
+#!/bin/sh
+# Joins this device to the etcd cluster of the online tailnet devices of the
+# same user, see specs/etcd-sync.spec.md. One pass per run.
+# "etcd-sync.sh create" creates the cluster, once for all devices.
+
+set -u
+
+CONF="$HOME/.config/etcd/etcd.yml"
+DATA="$HOME/.local/share/etcd"
+STATE="$HOME/.config/etcd/last-message"
+LABEL=local.etcd
+MAX_MEMBERS=5
+
+_log() {
+  echo "$(date '+%Y-%m-%d %H:%M:%S') $*"
+}
+
+# For states that last: logs only when the message changes
+_log_state() {
+  [ "$*" = "$(cat "$STATE" 2>/dev/null)" ] && return 0
+  mkdir -p "${STATE%/*}"
+  echo "$*" > "$STATE"
+  _log "$*"
+}
+
+_tailscale() {
+  # The cask does not add the cli to PATH
+  app=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+  if [ -x "$app" ]; then
+    TAILSCALE_BE_CLI=1 "$app" "$@"
+  else
+    tailscale "$@"
+  fi
+}
+
+# Usage: _ctl address args
+# The password is in the environment to stay out of the process list. Etcd
+# ignores it until authentication is enabled.
+_ctl() {
+  addr=$1
+  shift
+  ETCDCTL_USER="root:$pass" _etcdctl "$addr" "$@"
+}
+
+# Usage: _etcdctl address args
+_etcdctl() {
+  addr=$1
+  shift
+  etcdctl --endpoints="http://$addr:2379" --dial-timeout=2s \
+    --command-timeout=5s "$@"
+}
+
+_is_etcd() {
+  curl -sf -m 2 "http://$1:2379/version" 2>/dev/null | grep -q etcdserver
+}
+
+# Succeeds only if the password works and nothing is readable without it
+_enable_auth() {
+  printf '%s\n' "$pass" \
+    | _etcdctl 127.0.0.1 user add root --interactive=false >/dev/null \
+    && _etcdctl 127.0.0.1 auth enable >/dev/null \
+    && _ctl 127.0.0.1 member list >/dev/null \
+    && ! _etcdctl 127.0.0.1 get test >/dev/null 2>&1
+}
+
+# A cluster that failed to get a password must not stay open to the tailnet
+_drop_cluster() {
+  # Without the config the agent does not start etcd again
+  rm -f "$CONF"
+  launchctl kill SIGKILL "gui/$(id -u)/$LABEL"
+  rm -rf "$DATA"
+}
+
+_start_etcd() {
+  launchctl kickstart -k "gui/$(id -u)/$LABEL"
+}
+
+# Usage: _write_conf initial_cluster new|existing
+_write_conf() {
+  mkdir -p "${CONF%/*}"
+  # Only listens on localhost, Tailscale itself forwards the tailnet ports.
+  # Timeouts are above the defaults of 100 and 1000 ms because of Wi-Fi.
+  cat > "$CONF" <<END
+name: $self
+data-dir: $DATA
+listen-client-urls: http://127.0.0.1:2379
+listen-peer-urls: http://127.0.0.1:2380
+advertise-client-urls: http://$ip:2379
+initial-advertise-peer-urls: http://$ip:2380
+initial-cluster: $1
+initial-cluster-state: $2
+initial-cluster-token: home
+heartbeat-interval: 300
+election-timeout: 3000
+max-learners: 2
+log-level: warn
+END
+}
+
+command -v etcdctl >/dev/null || { echo "❌ No etcdctl" >&2; exit 1; }
+pass=$(sed -n 's/^export ETCD_PASSWORD=//p' ~/.env 2>/dev/null)
+if [ -z "$pass" ]; then
+  echo "❌ No ETCD_PASSWORD in ~/.env" >&2
+  exit 1
+fi
+if ! status=$(_tailscale status --json 2>/dev/null) \
+  || [ "$(printf '%s' "$status" | yq -p json -oy '.BackendState')" \
+    != Running ]
+then
+  [ "${1:-}" = create ] || exit 0
+  echo "❌ Tailscale is not connected" >&2
+  exit 1
+fi
+
+tmp=$(umask 077 && mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+printf '%s' "$status" | yq -p json -oy '
+  (.Self.DNSName | split(".") | .[0]) + " "
+  + (.Self.TailscaleIPs[] | select(test("^[0-9.]+$")))
+' > "$tmp/self"
+read -r self ip < "$tmp/self"
+if [ -z "${self:-}" ] || [ -z "${ip:-}" ]; then
+  echo "❌ No name or address of this device in Tailscale" >&2
+  exit 1
+fi
+my_url="http://$ip:2380"
+
+# Devices of other tailnet users never take part
+printf '%s' "$status" | yq -p json -oy '
+  .Self.UserID as $u | (.Peer // {}) | .[]
+  | select(.Online and .UserID == $u)
+  | .TailscaleIPs[] | select(test("^[0-9.]+$"))
+' > "$tmp/peers"
+
+# $seen: some etcd answers. $via: one that answers for the whole cluster,
+# which needs a quorum and a voting member.
+seen=
+via=
+denied=
+for addr in 127.0.0.1 $(cat "$tmp/peers"); do
+  _is_etcd "$addr" || continue
+  seen=$addr
+  # id, started|unstarted, name, peer url, client url, is learner
+  if _ctl "$addr" member list -w simple > "$tmp/members" 2> "$tmp/err"; then
+    via=$addr
+    break
+  fi
+  grep -q 'authentication failed' "$tmp/err" && denied=$addr
+done
+
+if [ "${1:-}" = create ]; then
+  if [ -n "$seen" ]; then
+    echo "❌ There is already etcd on $seen, not creating a cluster" >&2
+    exit 1
+  fi
+  if [ -d "$DATA/member" ]; then
+    echo "❌ This device was in a cluster, its data is in '$DATA'" >&2
+    exit 1
+  fi
+  _write_conf "$self=$my_url" new
+  if ! _start_etcd; then
+    rm -f "$CONF"
+    echo "❌ Failed to start etcd, is it set up on this device?" >&2
+    exit 1
+  fi
+  i=0
+  until _etcdctl 127.0.0.1 endpoint health >/dev/null 2>&1; do
+    if [ $i -ge 30 ]; then
+      _drop_cluster
+      echo "❌ etcd did not start, see its log" >&2
+      exit 1
+    fi
+    sleep 1
+    i=$((i+1))
+  done
+  if ! _enable_auth; then
+    _drop_cluster
+    echo "❌ Failed to set the password, the cluster is not created" >&2
+    exit 1
+  fi
+  _log_state "created the cluster on $self"
+  exit 0
+elif [ $# -gt 0 ]; then
+  echo "Usage: etcd-sync.sh [create]" >&2
+  exit 1
+fi
+
+if [ -z "$via" ]; then
+  if [ -n "$denied" ]; then
+    _log_state "❌ etcd on $denied rejects the password from ~/.env"
+  elif [ -n "$seen" ]; then
+    _log_state "waiting: the cluster has no quorum"
+  elif [ -d "$DATA/member" ]; then
+    _log_state "waiting: etcd does not answer here or on online devices"
+  else
+    _log_state "waiting: no cluster found, 'etcd-sync.sh create' creates one"
+  fi
+  exit 0
+fi
+
+# An unstarted member has no name yet, a reinstalled device may have a new
+# address
+mine=$(awk -F ', ' -v n="$self" -v u="$my_url" \
+  '$3 == n || $4 == u { print; exit }' "$tmp/members")
+my_id=${mine%%,*}
+
+if [ -d "$DATA/member" ] && [ -z "$mine" ]; then
+  # etcd never starts again with the data of a removed member
+  rm -rf "$DATA.removed"
+  mv "$DATA" "$DATA.removed" || exit 1
+  rm -f "$CONF"
+  _log "removed from the cluster, joining again"
+fi
+
+if ! [ -d "$DATA/member" ]; then
+  case "$mine" in
+    *", unstarted, "*)
+      # Added by a previous pass, but etcd did not start
+      if [ -e "$CONF" ] && grep -qF "=$my_url" "$CONF"; then
+        _start_etcd
+        _log_state "waiting: added to the cluster, starting etcd"
+        exit 0
+      fi
+      ;;
+  esac
+  if [ -n "$mine" ]; then
+    if ! _ctl "$via" member remove "$my_id" >/dev/null 2> "$tmp/err"; then
+      _log_state "❌ failed to remove the old $self: $(tail -n 1 "$tmp/err")"
+      exit 1
+    fi
+    _log "removed the old $self from the cluster"
+    grep -v "^$my_id," "$tmp/members" > "$tmp/rest"
+    mv "$tmp/rest" "$tmp/members"
+  fi
+  # Its name is not known yet, and the list below needs all names
+  if grep -q ', unstarted, ' "$tmp/members"; then
+    _log_state "waiting: another device is joining"
+    exit 0
+  fi
+  if [ "$(grep -c . "$tmp/members")" -ge $MAX_MEMBERS ]; then
+    _log_state "not joining: the cluster already has $MAX_MEMBERS members"
+    exit 0
+  fi
+  if ! _ctl "$via" member add "$self" --learner --peer-urls="$my_url" \
+    > "$tmp/added" 2> "$tmp/err"
+  then
+    _log_state "❌ failed to join: $(tail -n 1 "$tmp/err")"
+    exit 1
+  fi
+  cluster=$(sed -n 's/^ETCD_INITIAL_CLUSTER="\(.*\)"$/\1/p' "$tmp/added")
+  _write_conf "$cluster" existing
+  _start_etcd
+  _log_state "joined the cluster as a learner"
+  exit 0
+fi
+
+case "$mine" in
+  *", $my_url, "*) ;;
+  *)
+    _log_state "❌ the address of $self changed to $ip, the cluster has: $mine"
+    exit 1
+    ;;
+esac
+case "$mine" in
+  *", true") ;;
+  *) _log_state "voting member of the cluster"; exit 0 ;;
+esac
+
+# The number of voters is kept odd: with two of them any one going offline
+# stops the cluster, and a reinstalled one could never be replaced
+voters=$(grep -c ', false$' "$tmp/members")
+need=$((2 - (voters + 1) % 2))
+: > "$tmp/ready"
+grep ', true$' "$tmp/members" | grep ', started, ' | cut -d, -f1,5 \
+  | tr -d ' ' | while IFS=, read -r id url; do
+  addr=${url#http://}
+  addr=${addr%:2379}
+  # Etcd is not reachable via the tailnet address of this device itself
+  [ "$id" = "$my_id" ] && addr=127.0.0.1
+  # Not etcdctl: a learner does not accept logins
+  _is_etcd "$addr" && echo "$id" >> "$tmp/ready"
+done
+if [ "$(grep -c . "$tmp/ready")" -lt $need ]; then
+  _log_state "learner: waiting for one more device to get an odd number of" \
+    "voters"
+  exit 0
+fi
+# One device promotes both
+[ "$(head -n 1 "$tmp/ready")" = "$my_id" ] || exit 0
+for id in $(head -n $need "$tmp/ready"); do
+  # Refused until the learner catches up with the leader
+  if _ctl "$via" member promote "$id" >/dev/null 2> "$tmp/err"; then
+    _log "promoted $id to a voting member"
+  else
+    _log_state "waiting: $id is not promoted: $(tail -n 1 "$tmp/err")"
+  fi
+done

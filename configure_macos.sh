@@ -28,8 +28,8 @@ _select_components() {
   use_tailscale=1
   use_couchdb=1
   use_etcd=1
-  use_telemost=1
   use_anki=1
+  use_telemost=
   use_steam=
   use_sketch=
   echo "Select what to set up: number to toggle, space to continue"
@@ -38,8 +38,8 @@ _select_components() {
     printf '  2 [%1s] Tailscale (with screen sharing)\n' "${use_tailscale:+x}"
     printf '  3 [%1s] CouchDB (sync needs Tailscale)\n' "${use_couchdb:+x}"
     printf '  4 [%1s] etcd (adds to cluster)\n' "${use_etcd:+x}"
-    printf '  5 [%1s] Telemost\n' "${use_telemost:+x}"
-    printf '  6 [%1s] Anki\n' "${use_anki:+x}"
+    printf '  5 [%1s] Anki\n' "${use_anki:+x}"
+    printf '  6 [%1s] Telemost\n' "${use_telemost:+x}"
     printf '  7 [%1s] Steam\n' "${use_steam:+x}"
     printf '  8 [%1s] Sketch\n' "${use_sketch:+x}"
     _wait_key "12345678 "
@@ -48,8 +48,8 @@ _select_components() {
       2) use_tailscale=$([ -n "$use_tailscale" ] || echo 1) ;;
       3) use_couchdb=$([ -n "$use_couchdb" ] || echo 1) ;;
       4) use_etcd=$([ -n "$use_etcd" ] || echo 1) ;;
-      5) use_telemost=$([ -n "$use_telemost" ] || echo 1) ;;
-      6) use_anki=$([ -n "$use_anki" ] || echo 1) ;;
+      5) use_anki=$([ -n "$use_anki" ] || echo 1) ;;
+      6) use_telemost=$([ -n "$use_telemost" ] || echo 1) ;;
       7) use_steam=$([ -n "$use_steam" ] || echo 1) ;;
       8) use_sketch=$([ -n "$use_sketch" ] || echo 1) ;;
       *) break ;;
@@ -63,6 +63,12 @@ _select_components() {
   then
     echo "⚠️ Skipping CouchDB: its password is not loaded"
     use_couchdb=
+  fi
+  if [ -n "$use_etcd" ] && [ -z "$use_passwords" ] \
+    && ! grep -q '^export ETCD_PASSWORD=.' ~/.env 2>/dev/null
+  then
+    echo "⚠️ Skipping etcd: its password is not loaded"
+    use_etcd=
   fi
 }
 
@@ -1594,6 +1600,10 @@ _write_env_secrets() {
     # Computers replicate with each other
     _write_env_password COUCHDB_PASSWORD couchdb
   fi
+  if [ -n "$use_etcd" ]; then
+    # Computers are members of one cluster
+    _write_env_password ETCD_PASSWORD etcd
+  fi
   _write_env_password SCREEN_MCP_TOKEN screen-mcp
 }
 
@@ -1672,7 +1682,11 @@ EOF
   echo "CouchDB configured"
 }
 
-_serve_couchdb() {
+# Usage: _serve_tcp name port...
+# Forwards tailnet ports to the same ports on localhost
+_serve_tcp() {
+  name=$1
+  shift
   # The cask does not add the cli to PATH
   ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
   until TAILSCALE_BE_CLI=1 "$ts" status >/dev/null 2>&1; do
@@ -1680,13 +1694,15 @@ _serve_couchdb() {
     _press_space "Log in to Tailscale, then press space"
   done
   # Kept by Tailscale across restarts
-  if ! TAILSCALE_BE_CLI=1 "$ts" serve --bg \
-    --tcp 5984 tcp://127.0.0.1:5984
-  then
-    echo "❌ Failed to serve CouchDB via Tailscale, aborting" >&2
-    exit 1
-  fi
-  echo "CouchDB served via Tailscale"
+  for port in "$@"; do
+    if ! TAILSCALE_BE_CLI=1 "$ts" serve --bg \
+      --tcp "$port" "tcp://127.0.0.1:$port"
+    then
+      echo "❌ Failed to serve $name via Tailscale, aborting" >&2
+      exit 1
+    fi
+  done
+  echo "$name served via Tailscale"
 }
 
 _configure_couchdb_sync() {
@@ -1732,6 +1748,71 @@ EOF
     i=$((i+1))
   done
   echo "CouchDB sync configured"
+}
+
+# Usage: _load_agent label
+# (Re)starts ~/Library/LaunchAgents/<label>.plist
+_load_agent() {
+  plist="$HOME/Library/LaunchAgents/$1.plist"
+  # Bootout returns before the agent is gone, and bootstrap fails until it is
+  launchctl bootout "gui/$(id -u)/$1" 2>/dev/null || true
+  i=0
+  until launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null; do
+    if [ $i -ge 100 ]; then
+      echo "❌ Failed to load '$plist', aborting" >&2
+      exit 1
+    fi
+    sleep 0.2
+    i=$((i+1))
+  done
+}
+
+# Two agents: etcd itself, which has no config and exits until the device is
+# in a cluster, and etcd-sync.sh, which joins the cluster and writes the config
+_configure_etcd() {
+  agents="$HOME/Library/LaunchAgents"
+  log="$HOME/Library/Logs"
+  conf="$HOME/.config/etcd/etcd.yml"
+  bin="/opt/homebrew/opt/etcd/bin/etcd"
+  mkdir -p "$agents"
+  cat > "$agents/local.etcd.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.etcd</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/sh</string><string>-c</string>
+    <string>[ -e "$conf" ] || exit 0; exec "$bin" --config-file "$conf"</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>StandardOutPath</key><string>$log/etcd.log</string>
+  <key>StandardErrorPath</key><string>$log/etcd.log</string>
+</dict></plist>
+EOF
+  cat > "$agents/local.etcd-sync.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.etcd-sync</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/sh</string><string>$HOME/dotfiles/etcd-sync.sh</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>60</integer>
+  <key>StandardOutPath</key><string>$log/etcd-sync.log</string>
+  <key>StandardErrorPath</key><string>$log/etcd-sync.log</string>
+</dict></plist>
+EOF
+  _load_agent local.etcd
+  _load_agent local.etcd-sync
+  echo "etcd configured, joins the cluster in background, see" \
+    "$log/etcd-sync.log"
 }
 
 # 1mcp runs mcp-tg over stdio. The HTTP daemon of the brew formula would use
@@ -2298,8 +2379,17 @@ configure() {
     _configure_couchdb
     # Peers for the sync are found via Tailscale
     if [ -n "$use_tailscale" ]; then
-      _serve_couchdb
+      _serve_tcp CouchDB 5984
       _configure_couchdb_sync
+    fi
+  fi
+  if [ -n "$use_etcd" ]; then
+    # Members of the cluster are found and talk via Tailscale
+    if [ -n "$use_tailscale" ]; then
+      _serve_tcp etcd 2379 2380
+      _configure_etcd
+    else
+      echo "⚠️ etcd is installed but not configured: it needs Tailscale"
     fi
   fi
   _configure_mcp_tg

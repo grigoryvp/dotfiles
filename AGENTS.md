@@ -82,6 +82,12 @@ Implemented according to `specs/couchdb-sync.spec.md` in `couchdb-sync.sh`,
 installed by `configure_macos.sh`, `configure_linux.sh` and
 `configure_win.ps1`.
 
+## etcd Sync
+
+Joins the device to the etcd cluster of the online tailnet devices of the
+same user. Implemented according to `specs/etcd-sync.spec.md` in
+`etcd-sync.sh`, installed by `configure_macos.sh`.
+
 ## Tools
 
 Python programs run with uv, a public counterpart of the private `~/tools`.

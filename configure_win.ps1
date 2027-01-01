@@ -1138,6 +1138,13 @@ class App {
     $name = "screen-mcp";
     # A running program locks its files
     Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue;
+    # Stopping the task kills only uvw, the rest keeps the port and the files
+    Get-CimInstance Win32_Process | Where-Object {
+      $_.CommandLine -like "*\.venv\Scripts\$name.exe*"
+    } | ForEach-Object {
+      Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue;
+      Wait-Process -Id $_.ProcessId -Timeout 20 -ErrorAction SilentlyContinue;
+    }
     # Winget adds Links to the machine PATH, but not to this session
     $links = $this._path(@($env:ProgramFiles, "WinGet", "Links"));
     $env:PATH = "${env:PATH};$links";

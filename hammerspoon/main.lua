@@ -2417,10 +2417,21 @@ function App:chromeToggleTabs()
 end
 
 
+-- Output of a ping still running on reload reaches the new Lua state, which
+-- warns about "an unknown task". Stop pings first and let the output drain.
+function App:reload()
+  for _, task in pairs({self.inetPingExtSrv, self.routerPingExtSrv}) do
+    task:terminate()
+  end
+  -- Referenced, so the timer isn't collected before it fires
+  self.reloadTimer = hs.timer.doAfter(0.2, hs.reload)
+end
+
+
 function App:createMenu()
 
   self.menuItem:addSubmenuItem("Reload", function()
-    hs:reload()
+    self:reload()
   end)
  
   self.menuItem:addSubmenuCheckbox(

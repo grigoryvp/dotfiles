@@ -49,8 +49,13 @@ anew.
   the new cluster is dropped rather than left open.
 - **Peer port**: 2380 does not check the password, only access rules of the
   tailnet or certificates can protect it.
+- **Preferred leader**: `IS_ETCD_LEADER` in `~/.env`, read on every pass. The
+  configuration scripts set it to 1; empty or missing means that the device
+  should not lead. Raft has no priorities, so such a device, once
+  elected, passes the leadership to an online one that may lead. If there is
+  none, it stays the leader. Each device publishes its choice in etcd under
+  `etcd-sync/leader/<name>`.
 
 ## Not implemented
 
 - Removal of members that are offline for long.
-- Preferred leader.

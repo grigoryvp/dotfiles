@@ -13,6 +13,8 @@ DATA="$HOME/.local/share/etcd"
 STATE="$HOME/.config/etcd/last-message"
 LABEL=local.etcd
 MAX_MEMBERS=5
+# Under it each voting member stores its IS_ETCD_LEADER by its name
+LEADER_KEY=etcd-sync/leader
 
 # The shell of Git for Windows, which should not "fix" arguments with slashes
 windows=
@@ -130,6 +132,43 @@ if [ "${1:-}" = run ]; then
   etcd --config-file "$(_native "$CONF")"
   exit $?
 fi
+
+# Usage: _pass_leadership
+# Keeps the leader on devices with non-empty IS_ETCD_LEADER in ~/.env. The
+# choice of each device is in etcd itself: others can't read its ~/.env. Raft
+# elects anyone, so an unwanted leader gives the leadership away.
+_pass_leadership() {
+  want=$(sed -n 's/^export IS_ETCD_LEADER=//p' ~/.env | tail -n 1 \
+    | tr -d "\r\"' ")
+  old=$(_ctl "$via" get "$LEADER_KEY/$self" --print-value-only 2>/dev/null) \
+    || return 0
+  if [ "$old" != "$want" ]; then
+    _ctl "$via" put "$LEADER_KEY/$self" "$want" >/dev/null 2>&1 || return 0
+    _log "IS_ETCD_LEADER is now '$want'"
+  fi
+  [ -n "$want" ] && return 0
+  # The first boolean is "is leader", columns before it depend on the version
+  leader=$(_ctl 127.0.0.1 endpoint status -w simple 2>/dev/null \
+    | awk -F ', ' '{ for (i = 1; i <= NF; i++)
+      if ($i == "true" || $i == "false") { print $i; exit } }')
+  [ "$leader" = true ] || return 0
+  grep ', started, .*, false$' "$tmp/members" | grep -v "^$my_id," \
+    | cut -d, -f1,3,4 | tr -d ' ' > "$tmp/voters"
+  while IFS=, read -r id name url; do
+    host=${url#http://}
+    host=${host%:2380}
+    # Stdin is the list of voters
+    may=$(_ctl "$via" get "$LEADER_KEY/$name" --print-value-only \
+      2>/dev/null </dev/null)
+    [ -n "$may" ] && _is_etcd "$host" || continue
+    # Refused if the other device does not catch up in time
+    if _ctl 127.0.0.1 move-leader "$id" >/dev/null 2>&1 </dev/null; then
+      _log "passed the leadership to $name"
+      return 0
+    fi
+    _log "❌ failed to pass the leadership to $name"
+  done < "$tmp/voters"
+}
 
 command -v etcdctl >/dev/null || { echo "❌ No etcdctl" >&2; exit 1; }
 # A file edited by hand on Windows may have CRLF
@@ -306,7 +345,11 @@ case "$mine" in
 esac
 case "$mine" in
   *", true") ;;
-  *) _log_state "voting member of the cluster"; exit 0 ;;
+  *)
+    _log_state "voting member of the cluster"
+    _pass_leadership
+    exit 0
+    ;;
 esac
 
 # The number of voters is kept odd: with two of them any one going offline

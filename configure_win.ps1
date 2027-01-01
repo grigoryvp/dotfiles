@@ -1111,6 +1111,15 @@ class App {
   # See specs/etcd-sync.spec.md
   _configureEtcd() {
     if ($this._isTest) { return; }
+    # Left empty by hand on computers that should not lead the cluster
+    $envFile = $this._path(@("~", ".env"));
+    $text = [IO.File]::ReadAllText($envFile);
+    if ($text -notmatch "(?m)^export IS_ETCD_LEADER=") {
+      $line = "export IS_ETCD_LEADER=1`n";
+      # A file edited by hand may have no line end
+      if ($text -and -not $text.EndsWith("`n")) { $line = "`n$line"; }
+      [IO.File]::AppendAllText($envFile, $line);
+    }
     $this._registerShTask("etcd", "etcd-sync.sh", "run",
       "etcd.log", [TimeSpan]::Zero);
     $this._registerShTask("etcd-sync", "etcd-sync.sh", "",

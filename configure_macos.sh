@@ -1566,9 +1566,15 @@ _write_env_password() {
 _write_env_secrets() {
   touch ~/.env
   chmod 600 ~/.env
+  # A file edited by hand may have no line end
+  [ -z "$(tail -c 1 ~/.env)" ] || echo >> ~/.env
   # Without a key the AnkiMCP add-on serves any local process
   if ! grep -q '^export ANKIMCP_API_KEY=' ~/.env; then
     printf 'export ANKIMCP_API_KEY=%s\n' "$(openssl rand -hex 32)" >> ~/.env
+  fi
+  # Left empty by hand on computers that should not lead the etcd cluster
+  if [ -n "$use_etcd" ] && ! grep -q '^export IS_ETCD_LEADER=' ~/.env; then
+    echo 'export IS_ETCD_LEADER=1' >> ~/.env
   fi
   if [ -z "$use_passwords" ]; then
     echo "Not writing secrets to ~/.env since passwords are not loaded"

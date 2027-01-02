@@ -2,8 +2,9 @@
 
 One etcd cluster of the laptops and desktops of one tailnet user. A device
 joins it by itself once configured. Only for coordination, such as choosing
-the device that runs a task: data is in CouchDB, so a lost cluster is created
-anew.
+the device that runs a task (see
+[periodic tasks](../tools/specs/periodic.md)): data is in CouchDB, so a lost
+cluster is created anew.
 
 ## Components
 

@@ -93,7 +93,10 @@ same user. Implemented according to `specs/etcd-sync.spec.md` in
 Python programs run with uv, a public counterpart of the private `~/tools`.
 `screen-mcp` serves screenshots of a Windows laptop over MCP and logs to
 CouchDB; specified in `tools/specs/screen_mcp.md`, started by
-`configure_win.ps1`. Conventions are in `tools/AGENTS.md`.
+`configure_win.ps1`. Periodic tasks of both directories are run every hour by
+`tools/periodic.sh` and `tools/periodic.ps1`, which all `configure_*` scripts
+schedule; specified in `tools/specs/periodic.md`. Conventions are in
+`tools/AGENTS.md`.
 
 ## Hammerspoon
 
@@ -127,7 +130,8 @@ code, not of mocks.
   on start and writes it on exit.
 - agent hooks: pytest in `agents/hooks/tests`, cases of commands the
   Bash hook allows, asks about or denies.
-- tools: pytest in `tools/tests`, with a fake CouchDB and synthetic images.
+- tools: pytest in `tools/tests`, with a fake CouchDB, synthetic images and a
+  temporary cluster of real etcd processes.
 - Contracts between the parts are tested too: the RPCs that Wox calls exist
   in the iTerm scripts, the commands that iTerm scripts send exist in
   Hammerspoon. A new call across the parts must pass them.

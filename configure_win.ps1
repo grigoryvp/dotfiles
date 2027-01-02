@@ -300,6 +300,13 @@ class App {
 
     $this._getXiWindows();
     $this._getTools();
+    if ($this._use.couchdb) {
+      $this._installMachineApp("astral-sh.uv");
+      $this._configurePeriodic();
+    }
+    else {
+      Write-Host "Periodic tasks not configured: they need CouchDB";
+    }
     $this._getAgents();
     $this._getSkills();
 
@@ -1138,6 +1145,38 @@ class App {
     $sh = $this._path(@($env:ProgramFiles, "Git", "bin", "sh.exe"));
     # Output of a command is not shown from a method otherwise
     & $sh -c "sh ~/dotfiles/etcd-sync.sh check" | Out-Host;
+  }
+
+
+  # One scheduled task for the tasks of ~/dotfiles/tools and ~/tools, which are
+  # found at each run. See tools/specs/periodic.md
+  _configurePeriodic() {
+    if ($this._isTest) { return; }
+    $name = "periodic";
+    $script = $this._path(@($this._cfgDir, "tools", "periodic.ps1"));
+    # Windows PowerShell: the path of pwsh depends on how it was installed
+    $argmap = @{
+      Execute = $this._path(@($env:SystemRoot, "System32",
+        "WindowsPowerShell", "v1.0", "powershell.exe"))
+      Argument = "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+    }
+    $action = New-ScheduledTaskAction @argmap;
+    # From midnight to start at the beginning of each hour
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).Date `
+      -RepetitionInterval (New-TimeSpan -Hours 1);
+    # S4U runs outside of the desktop session, without a console window
+    $principal = New-ScheduledTaskPrincipal `
+      -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U;
+    $settings = New-ScheduledTaskSettingsSet `
+      -MultipleInstances IgnoreNew `
+      -ExecutionTimeLimit (New-TimeSpan -Minutes 55) `
+      -StartWhenAvailable `
+      -AllowStartIfOnBatteries `
+      -DontStopIfGoingOnBatteries;
+    Register-ScheduledTask -TaskName $name -Action $action `
+      -Trigger $trigger -Principal $principal -Settings $settings -Force;
+    Start-ScheduledTask -TaskName $name;
+    Write-Host "Periodic tasks configured, see $env:LOCALAPPDATA\periodic.log";
   }
 
 

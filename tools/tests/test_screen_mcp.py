@@ -1,52 +1,22 @@
 import base64
 import io
-import json
 from typing import Any
-from urllib.parse import unquote
 
 import httpx
 import pytest
+from fake_couch import FakeCouch
 from PIL import Image
 from starlette.testclient import TestClient
 
-from screen_mcp import __main__ as cli
 from screen_mcp import capture
 from screen_mcp.capture import CaptureError, render
 from screen_mcp.journal import Journal
 from screen_mcp.server import build
 
 
-class FakeCouch:
-    def __init__(self) -> None:
-        self.docs: dict[str, dict[str, Any]] = {}
-        self.down = False
-
-    def handle(self, request: httpx.Request) -> httpx.Response:
-        if self.down:
-            raise httpx.ConnectError("refused")
-        path = unquote(request.url.raw_path.decode())
-        if path == "/":
-            return httpx.Response(200, json={"uuid": "laptop-1"})
-        doc_id = path.removeprefix("/screen-mcp").removeprefix("/")
-        if not doc_id:
-            return httpx.Response(412)
-        old = self.docs.get(doc_id)
-        if request.method == "GET":
-            return httpx.Response(200, json=old) if old else httpx.Response(404)
-        doc = json.loads(request.content)
-        if old and doc.get("_rev") != old["_rev"]:
-            return httpx.Response(409)
-        rev = str(int(old["_rev"]) + 1) if old else "1"
-        self.docs[doc_id] = doc | {"_rev": rev}
-        return httpx.Response(201, json={"rev": rev})
-
-    def events(self) -> list[dict[str, Any]]:
-        return [d for i, d in sorted(self.docs.items()) if i.startswith("event:")]
-
-
 @pytest.fixture
 def couch() -> FakeCouch:
-    return FakeCouch()
+    return FakeCouch("screen-mcp")
 
 
 @pytest.fixture
@@ -152,16 +122,3 @@ def test_wrong_token_is_denied(couch: FakeCouch, journal: Journal) -> None:
         assert client.get("/mcp").status_code == 401
     journal.flush()
     assert [e["event"] for e in couch.events()] == ["denied"]
-
-
-def test_secret_comes_from_env_file(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(cli.Path, "home", lambda: tmp_path)
-    monkeypatch.delenv("SCREEN_MCP_TOKEN", raising=False)
-    (tmp_path / ".env").write_text("export A=\nexport SCREEN_MCP_TOKEN=abc\n")
-    assert cli.secret("SCREEN_MCP_TOKEN") == "abc"
-    with pytest.raises(SystemExit):
-        cli.secret("MISSING")
-    with pytest.raises(SystemExit):
-        cli.secret("A")

@@ -1821,6 +1821,35 @@ EOF
     "$log/etcd-sync.log"
 }
 
+# One agent for the tasks of ~/dotfiles/tools and ~/tools, which are found at
+# each run. See tools/specs/periodic.md
+_configure_periodic() {
+  log="$HOME/Library/Logs/periodic.log"
+  # Unlike StartInterval, StartCalendarInterval is not missed during sleep
+  cat > "$HOME/Library/LaunchAgents/local.periodic.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.periodic</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/sh</string><string>$HOME/dotfiles/tools/periodic.sh</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartCalendarInterval</key><dict>
+    <key>Minute</key><integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key><string>$log</string>
+  <key>StandardErrorPath</key><string>$log</string>
+</dict></plist>
+EOF
+  _load_agent local.periodic
+  echo "Periodic tasks configured, see $log"
+}
+
 # 1mcp runs mcp-tg over stdio. The HTTP daemon of the brew formula would use
 # the same session at the same time, and Telegram revokes a session key seen
 # from two places.
@@ -2397,6 +2426,11 @@ configure() {
     else
       echo "⚠️ etcd is installed but not configured: it needs Tailscale"
     fi
+  fi
+  if [ -n "$use_couchdb" ]; then
+    _configure_periodic
+  else
+    echo "Periodic tasks not configured: they need CouchDB"
   fi
   _configure_mcp_tg
   if [ -n "$use_sketch" ]; then

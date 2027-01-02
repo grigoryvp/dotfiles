@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 from itertools import count
 from typing import Any
-from urllib.parse import quote
 
 import httpx
 
-Doc = dict[str, Any]
+from common import couchdb
+from common.couchdb import Doc
 
 DB = "screen-mcp"
 HEARTBEAT_SEC = 300
@@ -82,35 +82,13 @@ class Journal:
 
     def flush(self, running: bool = True) -> None:
         if not self._ready:
-            self._request("PUT", "", 412)
-            root = self._http.get("/")
-            root.raise_for_status()
-            # Stable, unlike a hostname that depends on the network
-            self._host["_id"] = f"host:{root.json()['uuid']}"
+            couchdb.create_db(self._http, DB)
+            self._host["_id"] = couchdb.host_id(self._http)
             self._ready = True
         while self._events:
             doc = self._events[0]
             # 409: written by an attempt whose response was lost
-            self._request("PUT", _path(doc["_id"]), 409, json=doc)
+            couchdb.request(self._http, DB, "PUT", doc["_id"], 409, json=doc)
             self._events.popleft()
-        self._write_host(running)
-
-    def _write_host(self, running: bool) -> None:
-        path = _path(self._host["_id"])
-        old = self._request("GET", path, 404)
-        doc = self._host | {"running": running, "seen_at": _now()}
-        if old.status_code != 404:
-            doc["_rev"] = old.json()["_rev"]
-        self._request("PUT", path, json=doc)
-
-    def _request(
-        self, method: str, path: str, *ok: int, **kwargs: Any
-    ) -> httpx.Response:
-        response = self._http.request(method, f"/{DB}{path}", **kwargs)
-        if response.status_code not in ok:
-            response.raise_for_status()
-        return response
-
-
-def _path(doc_id: str) -> str:
-    return f"/{quote(doc_id, safe='')}"
+        host = self._host | {"running": running, "seen_at": _now()}
+        couchdb.replace(self._http, DB, host)

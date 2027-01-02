@@ -1,0 +1,5 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: heartbeat
+  periodic: all

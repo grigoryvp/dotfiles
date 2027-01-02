@@ -725,6 +725,37 @@ EOF
   echo "CouchDB sync configured"
 }
 
+# One timer for the tasks of ~/dotfiles/tools and ~/tools, which are found at
+# each run. See tools/specs/periodic.md
+_configure_periodic() {
+  dir="$HOME/.config/systemd/user"
+  cat > "$dir/periodic.service" <<EOF
+[Unit]
+Description=Run periodic tasks
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh $HOME/dotfiles/tools/periodic.sh
+EOF
+  cat > "$dir/periodic.timer" <<EOF
+[Unit]
+Description=Run periodic tasks every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl --user daemon-reload
+  if ! systemctl --user enable --now periodic.timer; then
+    echo "❌ Failed to start the timer of periodic tasks, aborting" >&2
+    exit 1
+  fi
+  echo "Periodic tasks configured"
+}
+
 K3S_VERSION=v1.37.2+k3s1
 
 # The node lives on the tailnet: the Wi-Fi address changes with every
@@ -1028,6 +1059,8 @@ configure() {
   _clone_knowledge_base
   _clone_skills
   _install_languages
+  # Runs uv, which is installed with mise
+  _configure_periodic
   if [ -z "$SERVER" ]; then
     _configure_gnome
   fi

@@ -133,13 +133,18 @@ if [ "${1:-}" = run ]; then
   exit $?
 fi
 
+# IS_ETCD_LEADER from ~/.env, read in the same way by tools/common/env.py
+_want_leader() {
+  sed -n 's/^[[:space:]]*\(export \)\{0,1\}IS_ETCD_LEADER=//p' ~/.env \
+    | tail -n 1 | sed 's/#.*//' | tr -d "\r\t\"' "
+}
+
 # Usage: _pass_leadership
 # Keeps the leader on devices with non-empty IS_ETCD_LEADER in ~/.env. The
 # choice of each device is in etcd itself: others can't read its ~/.env. Raft
 # elects anyone, so an unwanted leader gives the leadership away.
 _pass_leadership() {
-  want=$(sed -n 's/^export IS_ETCD_LEADER=//p' ~/.env | tail -n 1 \
-    | tr -d "\r\"' ")
+  want=$(_want_leader)
   old=$(_ctl "$via" get "$LEADER_KEY/$self" --print-value-only 2>/dev/null) \
     || return 0
   if [ "$old" != "$want" ]; then

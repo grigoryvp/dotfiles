@@ -6,6 +6,8 @@ export HOMEBREW_NO_ENV_HINTS=1
 # Waits for a key from the keys list without enter and sets $key to it
 _wait_key() {
   tty_state=$(stty -g)
+  # Otherwise Ctrl-C leaves the terminal without echo
+  trap 'stty "$tty_state"; exit 130' HUP INT TERM
   stty -icanon -echo min 1
   while :; do
     key=$(dd bs=1 count=1 2>/dev/null)
@@ -14,6 +16,7 @@ _wait_key() {
     esac
   done
   stty "$tty_state"
+  trap - HUP INT TERM
 }
 
 # Usage: _press_space message
@@ -1469,7 +1472,10 @@ _clone_skills() {
     if [ -e "$dir" ]; then
       echo "$dir already cloned"
     else
-      git clone "git@github.com:grigoryvp/${pair#*:}.git" "$dir"
+      if ! git clone "git@github.com:grigoryvp/${pair#*:}.git" "$dir"; then
+        echo "❌ Failed to clone $dir, aborting" >&2
+        exit 1
+      fi
     fi
   done
 }
@@ -2259,7 +2265,10 @@ configure() {
   if [ -e ~/xi ]; then
     echo "Knowledge base already cloned"
   elif [ -e ~/.ssh/.uploaded_to_github ]; then
-    git clone git@github.com:grigoryvp/xi.git ~/xi
+    if ! git clone git@github.com:grigoryvp/xi.git ~/xi; then
+      echo "❌ Failed to clone ~/xi, aborting" >&2
+      exit 1
+    fi
   else
     echo "Not cloning knowledge base since ssh keys are not uploaded"
   fi
@@ -2267,7 +2276,10 @@ configure() {
   if [ -e ~/tools ]; then
     echo "Tools already cloned"
   elif [ -e ~/.ssh/.uploaded_to_github ]; then
-    git clone git@github.com:grigoryvp/tools.git ~/tools
+    if ! git clone git@github.com:grigoryvp/tools.git ~/tools; then
+      echo "❌ Failed to clone ~/tools, aborting" >&2
+      exit 1
+    fi
   else
     echo "Not cloning tools since ssh keys are not uploaded"
   fi
@@ -2275,7 +2287,10 @@ configure() {
   if [ -e ~/agents ]; then
     echo "Agents already cloned"
   elif [ -e ~/.ssh/.uploaded_to_github ]; then
-    git clone git@github.com:grigoryvp/agents.git ~/agents
+    if ! git clone git@github.com:grigoryvp/agents.git ~/agents; then
+      echo "❌ Failed to clone ~/agents, aborting" >&2
+      exit 1
+    fi
   else
     echo "Not cloning agents since ssh keys are not uploaded"
   fi

@@ -21,6 +21,64 @@ _check_env() {
   esac
 }
 
+# Usage: _wait_key keys
+# Waits for a key from the keys list without enter and sets $key to it
+_wait_key() {
+  tty_state=$(stty -g)
+  # Otherwise Ctrl-C leaves the terminal without echo
+  trap 'stty "$tty_state"; exit 130' HUP INT TERM
+  stty -icanon -echo min 1
+  while :; do
+    key=$(dd bs=1 count=1 2>/dev/null)
+    case "$1" in
+      *"$key"*) [ -n "$key" ] && break ;;
+    esac
+  done
+  stty "$tty_state"
+  trap - HUP INT TERM
+}
+
+# Sets $use_* to 1 for the selected components and to "" for the rest, same
+# as in configure_macos.sh
+_select_components() {
+  use_passwords=1
+  use_tailscale=1
+  use_couchdb=1
+  use_k3s=1
+  if [ -t 0 ]; then
+    echo "Select what to set up: number to toggle, space to continue"
+  else
+    echo "No terminal to select what to set up, using the defaults"
+  fi
+  while [ -t 0 ]; do
+    printf '  1 [%1s] Load passwords\n' "${use_passwords:+x}"
+    printf '  2 [%1s] Tailscale (with firewall)\n' "${use_tailscale:+x}"
+    printf '  3 [%1s] CouchDB (sync needs Tailscale)\n' "${use_couchdb:+x}"
+    printf '  4 [%1s] k3s (needs Tailscale)\n' "${use_k3s:+x}"
+    _wait_key "1234 "
+    case "$key" in
+      1) use_passwords=$([ -n "$use_passwords" ] || echo 1) ;;
+      2) use_tailscale=$([ -n "$use_tailscale" ] || echo 1) ;;
+      3) use_couchdb=$([ -n "$use_couchdb" ] || echo 1) ;;
+      4) use_k3s=$([ -n "$use_k3s" ] || echo 1) ;;
+      *) break ;;
+    esac
+    # Back to the first item to redraw the list in place
+    printf '\033[4A'
+  done
+  # A previous run may have saved the password
+  if [ -n "$use_couchdb" ] && [ -z "$use_passwords" ] \
+    && ! grep -q '^export COUCHDB_PASSWORD=.' ~/.env 2>/dev/null
+  then
+    echo "⚠️ Skipping CouchDB: its password is not loaded"
+    use_couchdb=
+  fi
+  if [ -n "$use_k3s" ] && [ -z "$use_tailscale" ]; then
+    echo "⚠️ Skipping k3s: it needs Tailscale"
+    use_k3s=
+  fi
+}
+
 _lid_external_power() {
   busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
     org.freedesktop.login1.Manager HandleLidSwitchExternalPower 2>/dev/null
@@ -122,14 +180,19 @@ _switch_dotfiles_to_ssh() {
   echo "Dotfiles switched to SSH"
 }
 
-_clone_knowledge_base() {
-  if [ -e ~/xi ]; then
-    echo "Knowledge base already cloned"
-  elif [ -e ~/.ssh/.uploaded_to_github ]; then
-    git clone git@github.com:grigoryvp/xi.git ~/xi
-  else
-    echo "Not cloning knowledge base since ssh keys are not uploaded"
-  fi
+_clone_private_repos() {
+  for name in xi tools agents; do
+    if [ -e "$HOME/$name" ]; then
+      echo "$name already cloned"
+    elif [ -e ~/.ssh/.uploaded_to_github ]; then
+      if ! git clone "git@github.com:grigoryvp/$name.git" "$HOME/$name"; then
+        echo "❌ Failed to clone $name, aborting" >&2
+        exit 1
+      fi
+    else
+      echo "Not cloning $name since ssh keys are not uploaded"
+    fi
+  done
 }
 
 # Skill Manager sources (specs/sm.spec.md)
@@ -144,7 +207,10 @@ _clone_skills() {
     if [ -e "$dir" ]; then
       echo "$dir already cloned"
     else
-      git clone "git@github.com:grigoryvp/${pair#*:}.git" "$dir"
+      if ! git clone "git@github.com:grigoryvp/${pair#*:}.git" "$dir"; then
+        echo "❌ Failed to clone $dir, aborting" >&2
+        exit 1
+      fi
     fi
   done
 }
@@ -685,12 +751,16 @@ _install_couchdb() {
     done
   done
   pass=
+  echo "CouchDB installed"
+}
+
+_serve_couchdb() {
   # Kept by Tailscale across restarts
   if ! sudo tailscale serve --bg --tcp 5984 tcp://127.0.0.1:5984; then
     echo "❌ Failed to serve CouchDB via Tailscale, aborting" >&2
     exit 1
   fi
-  echo "CouchDB installed"
+  echo "CouchDB served via Tailscale"
 }
 
 _configure_couchdb_sync() {
@@ -729,6 +799,7 @@ EOF
 # each run. See tools/specs/periodic.md
 _configure_periodic() {
   dir="$HOME/.config/systemd/user"
+  mkdir -p "$dir"
   cat > "$dir/periodic.service" <<EOF
 [Unit]
 Description=Run periodic tasks
@@ -748,6 +819,8 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+  # User timers of a server without a login session run only with linger
+  sudo loginctl enable-linger "$USER"
   systemctl --user daemon-reload
   if ! systemctl --user enable --now periodic.timer; then
     echo "❌ Failed to start the timer of periodic tasks, aborting" >&2
@@ -1011,6 +1084,7 @@ test() {
 
 configure() {
   _check_env
+  _select_components
 
   # Group settings that require sudo together
 
@@ -1025,10 +1099,15 @@ configure() {
     _configure_kitty
   fi
   _configure_dnf_repos
-  _install_tailscale
-  _configure_firewall
+  if [ -n "$use_tailscale" ]; then
+    _install_tailscale
+    # Only lets Tailscale in, so without it a server would be unreachable
+    _configure_firewall
+  fi
   _install_docker
-  _install_k3s
+  if [ -n "$use_k3s" ]; then
+    _install_k3s
+  fi
   if [ -z "$SERVER" ]; then
     _install_vscode
     _configure_vscode
@@ -1040,12 +1119,22 @@ configure() {
     _configure_flameshot
   fi
   # After KeePassXC, which has the passwords
-  _write_env_password COUCHDB_PASSWORD couchdb
-  _write_env_password SCREEN_MCP_TOKEN screen-mcp
-  _install_couchdb
+  if [ -n "$use_passwords" ]; then
+    if [ -n "$use_couchdb" ]; then
+      _write_env_password COUCHDB_PASSWORD couchdb
+    fi
+    _write_env_password SCREEN_MCP_TOKEN screen-mcp
+  fi
   _install_yq
-  # Runs yq
-  _configure_couchdb_sync
+  if [ -n "$use_couchdb" ]; then
+    _install_couchdb
+    # Peers for the sync are found via Tailscale
+    if [ -n "$use_tailscale" ]; then
+      _serve_couchdb
+      # Runs yq
+      _configure_couchdb_sync
+    fi
+  fi
   _install_claude_code
   _configure_claude
   _install_mise
@@ -1053,14 +1142,18 @@ configure() {
   _configure_shell
   _configure_ssh
   # Needs KeePassXC and a browser for GitHub
-  if [ -z "$SERVER" ]; then
+  if [ -z "$SERVER" ] && [ -n "$use_passwords" ]; then
     _switch_dotfiles_to_ssh
   fi
-  _clone_knowledge_base
+  _clone_private_repos
   _clone_skills
   _install_languages
-  # Runs uv, which is installed with mise
-  _configure_periodic
+  if [ -n "$use_couchdb" ]; then
+    # Runs uv, which is installed with mise
+    _configure_periodic
+  else
+    echo "Periodic tasks not configured: they need CouchDB"
+  fi
   if [ -z "$SERVER" ]; then
     _configure_gnome
   fi

@@ -1367,9 +1367,14 @@ class App {
       Write-Host "xi already cloned";
       return;
     }
+    $markerPath = $this._path(@("~", ".ssh", ".uploaded_to_github"));
+    if (-not (Test-Path -Path "$markerPath")) {
+      Write-Host "Not cloning xi since ssh keys are not uploaded";
+      return;
+    }
     Write-Host "cloning xi into $dstDir";
     & git clone $uri $dstDir;
-    return;
+    if ($LASTEXITCODE -ne 0) { throw "Failed to clone xi" }
   }
 
 

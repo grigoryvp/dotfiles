@@ -1,4 +1,5 @@
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -77,6 +78,10 @@ def cluster(home: Path) -> Iterator[list[Node]]:
 
 
 @pytest.mark.skipif(os.name == "nt", reason="no SIGSTOP")
+@pytest.mark.skipif(
+    not shutil.which("etcd") or not shutil.which("etcdctl"),
+    reason="no etcd or etcdctl, the leader check is not tested",
+)
 def test_only_one_leader(cluster: list[Node], home: Path) -> None:
     eventually(lambda: [n.is_leader() for n in cluster].count(True) == 1)
     old = next(n for n in cluster if n.is_leader())

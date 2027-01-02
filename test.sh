@@ -67,7 +67,7 @@ done
 echo "tools: pytest, ruff, ty"
 (
   cd tools
-  uv run --quiet --locked pytest --quiet -p no:cacheprovider
+  uv run --quiet --locked pytest --quiet -rs -p no:cacheprovider
   uv run --quiet --locked ruff check --quiet .
   uv run --quiet --locked ruff format --quiet --check .
   uv run --quiet --locked ty check --quiet
